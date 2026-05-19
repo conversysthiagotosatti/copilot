@@ -1,0 +1,102 @@
+{
+  "title": "Conversys — AI Runtime Optimization",
+  "uid": "ai-runtime-opt",
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "schemaVersion": 39,
+  "tags": ["rag", "llm", "cache", "conversys", "enterprise"],
+  "panels": [
+    {
+      "title": "1 — Semantic cache efficiency (hit ratio)",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 0 },
+      "targets": [{
+        "expr": "sum(rate(cloud_copilot_retrieval_cache_operations_total{result=\"hit\"}[5m])) / clamp_min(sum(rate(cloud_copilot_retrieval_cache_operations_total[5m])), 1)",
+        "legendFormat": "hit ratio"
+      }]
+    },
+    {
+      "title": "2 — Cache layer hits",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 0 },
+      "targets": [{
+        "expr": "sum(rate(cloud_copilot_cache_layer_hits_total[5m])) by (layer)",
+        "legendFormat": "{{layer}}"
+      }]
+    },
+    {
+      "title": "3 — Intent cluster reuse",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 0 },
+      "targets": [{
+        "expr": "sum(rate(cloud_copilot_intent_cluster_reuse_total[5m])) by (cluster_id)",
+        "legendFormat": "{{cluster_id}}"
+      }]
+    },
+    {
+      "title": "4 — Qdrant queries saved",
+      "type": "stat",
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 7 },
+      "targets": [{
+        "expr": "sum(increase(cloud_copilot_qdrant_queries_saved_total[1h]))",
+        "legendFormat": "saved/h"
+      }]
+    },
+    {
+      "title": "5 — Context compression ratio (P50)",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 9, "x": 6, "y": 7 },
+      "targets": [{
+        "expr": "histogram_quantile(0.5, sum(rate(cloud_copilot_context_compression_ratio_bucket[5m])) by (le))",
+        "legendFormat": "P50 ratio"
+      }]
+    },
+    {
+      "title": "6 — Prompt token reduction",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 9, "x": 15, "y": 7 },
+      "targets": [{
+        "expr": "histogram_quantile(0.5, sum(rate(cloud_copilot_prompt_token_reduction_ratio_bucket[5m])) by (le))",
+        "legendFormat": "P50 reduction"
+      }]
+    },
+    {
+      "title": "7 — Semantic dedup chunks removed",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 14 },
+      "targets": [{
+        "expr": "sum(rate(cloud_copilot_semantic_dedup_chunks_removed_total[5m]))",
+        "legendFormat": "chunks/s"
+      }]
+    },
+    {
+      "title": "8 — Redis cache latency P95",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 14 },
+      "targets": [{
+        "expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_redis_cache_latency_seconds_bucket[5m])) by (le))",
+        "legendFormat": "P95"
+      }]
+    },
+    {
+      "title": "9 — RAG pipeline P50 / P95 / P99",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 20 },
+      "targets": [
+        { "expr": "histogram_quantile(0.5, sum(rate(cloud_copilot_rag_pipeline_latency_seconds_bucket[5m])) by (le))", "legendFormat": "P50" },
+        { "expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_rag_pipeline_latency_seconds_bucket[5m])) by (le))", "legendFormat": "P95" },
+        { "expr": "histogram_quantile(0.99, sum(rate(cloud_copilot_rag_pipeline_latency_seconds_bucket[5m])) by (le))", "legendFormat": "P99" }
+      ]
+    },
+    {
+      "title": "10 — End-to-end chat + LLM latency P95",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 20 },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_chat_latency_seconds_bucket[5m])) by (le))", "legendFormat": "chat P95" },
+        { "expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_llm_latency_seconds_bucket[5m])) by (le))", "legendFormat": "LLM P95" },
+        { "expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_rag_retrieval_latency_seconds_bucket[5m])) by (le))", "legendFormat": "RAG P95" }
+      ]
+    }
+  ]
+}

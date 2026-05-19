@@ -1,0 +1,158 @@
+{
+  "title": "Conversys AI Ops — Live",
+  "uid": "conversys-ai-ops-live",
+  "timezone": "browser",
+  "refresh": "1m",
+  "time": { "from": "now-6h", "to": "now" },
+  "schemaVersion": 39,
+  "version": 1,
+  "tags": ["ai", "conversys", "live"],
+  "templating": {
+    "list": [
+      {
+        "name": "tenant_id",
+        "type": "query",
+        "query": "label_values(ai_llm_requests_total, tenant_id)",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "refresh": 1,
+        "current": { "text": "default", "value": "default" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "title": "LLM requests / min",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(ai_llm_requests_total{tenant_id=~\"$tenant_id\"}[1m])) by (outcome)",
+          "legendFormat": "{{outcome}}"
+        }
+      ]
+    },
+    {
+      "title": "Tokens / min",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(ai_llm_input_tokens_total{tenant_id=~\"$tenant_id\"}[1m]))",
+          "legendFormat": "input"
+        },
+        {
+          "expr": "sum(rate(ai_llm_output_tokens_total{tenant_id=~\"$tenant_id\"}[1m]))",
+          "legendFormat": "output"
+        }
+      ]
+    },
+    {
+      "title": "Hallucinations (1h)",
+      "type": "stat",
+      "gridPos": { "h": 7, "w": 4, "x": 16, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(increase(ai_hallucination_detected_total{tenant_id=~\"$tenant_id\"}[1h]))"
+        }
+      ]
+    },
+    {
+      "title": "LLM latency p95",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(ai_llm_latency_seconds_bucket{tenant_id=~\"$tenant_id\"}[5m])) by (le))",
+          "legendFormat": "p95"
+        }
+      ]
+    },
+    {
+      "title": "RAG retrieval p95",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(ai_rag_retrieval_latency_seconds_bucket{tenant_id=~\"$tenant_id\"}[5m])) by (le))",
+          "legendFormat": "p95"
+        }
+      ]
+    },
+    {
+      "title": "RAG empty retrievals",
+      "type": "stat",
+      "gridPos": { "h": 7, "w": 4, "x": 16, "y": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(increase(ai_rag_empty_retrievals_total{tenant_id=~\"$tenant_id\"}[1h]))"
+        }
+      ]
+    },
+    {
+      "title": "Tool executions / min",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(ai_tool_executions_total{tenant_id=~\"$tenant_id\"}[1m])) by (outcome)",
+          "legendFormat": "{{outcome}}"
+        }
+      ]
+    },
+    {
+      "title": "Workflow duration p95",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(ai_workflow_duration_seconds_bucket{tenant_id=~\"$tenant_id\"}[5m])) by (le))",
+          "legendFormat": "p95"
+        }
+      ]
+    },
+    {
+      "title": "Security events (1h)",
+      "type": "stat",
+      "gridPos": { "h": 7, "w": 4, "x": 16, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" } } },
+      "targets": [
+        {
+          "expr": "sum(increase(ai_security_events_total{tenant_id=~\"$tenant_id\"}[1h]))"
+        }
+      ]
+    },
+    {
+      "title": "Token cost USD (rate)",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 21 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(ai_token_cost_usd_total{tenant_id=~\"$tenant_id\"}[5m])) by (model)",
+          "legendFormat": "{{model}}"
+        }
+      ]
+    },
+    {
+      "title": "HTTP observability API",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 12, "y": 21 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(ai_observability_http_requests_total[1m])) by (status)",
+          "legendFormat": "{{status}}"
+        }
+      ]
+    }
+  ]
+}

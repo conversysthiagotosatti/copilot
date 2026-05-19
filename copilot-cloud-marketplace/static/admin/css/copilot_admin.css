@@ -1,0 +1,42 @@
+/* Painel admin Copilot — acentos alinhados ao produto */
+:root {
+  --copilot-teal: #0f766e;
+  --copilot-teal-dark: #115e59;
+}
+
+#header {
+  background: var(--copilot-teal-dark);
+}
+
+#branding h1,
+#branding h1 a:link,
+#branding h1 a:visited {
+  color: #f0fdfa;
+  font-weight: 600;
+}
+
+div.breadcrumbs {
+  background: var(--copilot-teal);
+}
+
+.module h2,
+.module caption {
+  background: var(--copilot-teal);
+}
+
+.button,
+input[type="submit"],
+input[type="button"],
+.submit-row input {
+  background: var(--copilot-teal);
+}
+
+.button:hover,
+input[type="submit"]:hover,
+.submit-row input:hover {
+  background: var(--copilot-teal-dark);
+}
+
+#changelist-filter h2 {
+  background: var(--copilot-teal-dark);
+}

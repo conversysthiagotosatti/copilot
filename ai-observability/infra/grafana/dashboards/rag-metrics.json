@@ -1,0 +1,104 @@
+{
+  "title": "Conversys RAG — Enterprise Retrieval",
+  "uid": "rag-metrics",
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "schemaVersion": 39,
+  "tags": ["rag", "qdrant", "conversys"],
+  "panels": [
+    {
+      "title": "Pipeline latency P50 / P95 / P99",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(cloud_copilot_rag_pipeline_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "P50"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_rag_pipeline_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "P95"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(cloud_copilot_rag_pipeline_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "P99"
+        }
+      ]
+    },
+    {
+      "title": "Chat RAG retrieval phase",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_rag_retrieval_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "P95"
+        }
+      ]
+    },
+    {
+      "title": "Cache hit rate (RAG + embedding)",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum(rate(cloud_copilot_cache_operations_total{result=\"hit\"}[5m])) / clamp_min(sum(rate(cloud_copilot_cache_operations_total[5m])), 1)",
+          "legendFormat": "hit ratio"
+        }
+      ]
+    },
+    {
+      "title": "Hybrid rerank latency P95",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 8 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_rag_rerank_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "P95"
+        }
+      ]
+    },
+    {
+      "title": "Empty retrievals (1h)",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum(increase(cloud_copilot_rag_empty_retrievals_total[1h]))"
+        }
+      ]
+    },
+    {
+      "title": "Similarity score distribution",
+      "type": "heatmap",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 14 },
+      "targets": [
+        {
+          "expr": "sum(rate(cloud_copilot_rag_similarity_score_bucket[5m])) by (le)"
+        }
+      ]
+    },
+    {
+      "title": "Token reduction (context compression)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 14 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(cloud_copilot_rag_token_reduction_ratio_bucket[5m])) by (le))",
+          "legendFormat": "P50 reduction"
+        }
+      ]
+    },
+    {
+      "title": "Chunks returned to LLM",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 24, "x": 0, "y": 22 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_rag_chunks_returned_bucket[5m])) by (le))",
+          "legendFormat": "P95 chunks"
+        }
+      ]
+    }
+  ]
+}

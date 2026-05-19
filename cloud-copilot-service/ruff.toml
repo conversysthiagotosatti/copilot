@@ -1,0 +1,5 @@
+target-version = "py312"
+src = ["cloud_copilot_service", "tests"]
+
+[lint]
+exclude = [".venv", "infra"]

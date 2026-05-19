@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cloud-copilot-config
+  namespace: cloud-copilot
+  labels:
+    app.kubernetes.io/name: cloud-copilot
+data:
+  APP_ENV: production
+  LOG_LEVEL: info
+  UVICORN_WORKERS: "2"
+  QDRANT_URL: http://qdrant.vector-systems.svc:6333
+  KAFKA_BOOTSTRAP_SERVERS: kafka.cloud-copilot.svc.cluster.local:9092
+  MINIO_ENDPOINT: minio.object-store.svc:9000
+  MINIO_USE_SSL: "true"
+  MINIO_BUCKET: cloud-copilot-artifacts

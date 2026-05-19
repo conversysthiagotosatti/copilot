@@ -1,0 +1,111 @@
+{
+  "title": "Conversys — Retrieval Cache",
+  "uid": "retrieval-cache",
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "schemaVersion": 39,
+  "tags": ["rag", "redis", "cache", "conversys"],
+  "panels": [
+    {
+      "title": "Retrieval cache hit ratio",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum(rate(cloud_copilot_retrieval_cache_operations_total{result=\"hit\"}[5m])) / clamp_min(sum(rate(cloud_copilot_retrieval_cache_operations_total[5m])), 1)",
+          "legendFormat": "hit ratio"
+        }
+      ]
+    },
+    {
+      "title": "Cache hits by layer (exact vs semantic)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum(rate(cloud_copilot_retrieval_cache_operations_total{result=\"hit\"}[5m])) by (layer)",
+          "legendFormat": "{{layer}}"
+        }
+      ]
+    },
+    {
+      "title": "Retrieval cache lookup P95",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_retrieval_cache_latency_seconds_bucket[5m])) by (le, result))",
+          "legendFormat": "{{result}} P95"
+        }
+      ]
+    },
+    {
+      "title": "Redis cache latency P95",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 8 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_redis_cache_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "P95"
+        }
+      ]
+    },
+    {
+      "title": "Qdrant queries saved (cache hits)",
+      "type": "stat",
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum(increase(cloud_copilot_qdrant_queries_saved_total[1h]))"
+        }
+      ]
+    },
+    {
+      "title": "RAG pipeline latency vs cache hits",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 15 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_rag_pipeline_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "pipeline P95"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_retrieval_cache_latency_seconds_bucket{result=\"hit\"}[5m])) by (le))",
+          "legendFormat": "cache hit P95"
+        }
+      ]
+    },
+    {
+      "title": "Token savings (compression in cache)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 15 },
+      "targets": [
+        {
+          "expr": "sum(rate(cloud_copilot_retrieval_tokens_saved_total[5m]))",
+          "legendFormat": "chars saved/s"
+        }
+      ]
+    },
+    {
+      "title": "Cache invalidations",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 23 },
+      "targets": [
+        {
+          "expr": "sum(increase(cloud_copilot_retrieval_cache_invalidations_total[24h]))"
+        }
+      ]
+    },
+    {
+      "title": "Legacy RAG+embedding cache hit rate",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 18, "x": 6, "y": 23 },
+      "targets": [
+        {
+          "expr": "sum(rate(cloud_copilot_cache_operations_total{result=\"hit\"}[5m])) / clamp_min(sum(rate(cloud_copilot_cache_operations_total[5m])), 1)",
+          "legendFormat": "overall"
+        }
+      ]
+    }
+  ]
+}

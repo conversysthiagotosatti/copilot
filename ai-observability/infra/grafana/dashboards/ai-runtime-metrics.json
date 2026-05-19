@@ -1,0 +1,88 @@
+{
+  "title": "AI Runtime Metrics",
+  "uid": "ai-runtime-metrics",
+  "timezone": "browser",
+  "refresh": "1m",
+  "time": { "from": "now-6h", "to": "now" },
+  "schemaVersion": 39,
+  "version": 2,
+  "tags": ["ai", "conversys", "copilot"],
+  "templating": {
+    "list": [
+      {
+        "name": "tenant_id",
+        "type": "query",
+        "query": "label_values(ai_llm_requests_total, tenant_id)",
+        "datasource": "Prometheus",
+        "refresh": 2
+      },
+      {
+        "name": "model",
+        "type": "query",
+        "query": "label_values(ai_llm_requests_total{tenant_id=~\"$tenant_id\"}, model)",
+        "datasource": "Prometheus",
+        "refresh": 2
+      }
+    ]
+  },
+  "panels": [
+    {
+      "title": "LLM Request Rate",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [
+        {
+          "expr": "sum(rate(ai_llm_requests_total{tenant_id=~\"$tenant_id\", model=~\"$model\"}[5m])) by (outcome)",
+          "legendFormat": "{{outcome}}"
+        }
+      ]
+    },
+    {
+      "title": "Token Usage (rate)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [
+        {
+          "expr": "sum(rate(ai_llm_input_tokens_total{tenant_id=~\"$tenant_id\"}[5m]))",
+          "legendFormat": "input"
+        },
+        {
+          "expr": "sum(rate(ai_llm_output_tokens_total{tenant_id=~\"$tenant_id\"}[5m]))",
+          "legendFormat": "output"
+        }
+      ]
+    },
+    {
+      "title": "LLM Latency p95",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(ai_llm_latency_seconds_bucket{tenant_id=~\"$tenant_id\"}[5m])) by (le))",
+          "legendFormat": "p95"
+        }
+      ]
+    },
+    {
+      "title": "Hallucination Rate",
+      "type": "stat",
+      "gridPos": {"h": 8, "w": 6, "x": 12, "y": 8},
+      "targets": [
+        {
+          "expr": "sum(increase(ai_hallucination_detected_total{tenant_id=~\"$tenant_id\"}[1h]))"
+        }
+      ]
+    },
+    {
+      "title": "AI Health Score (proxy)",
+      "type": "gauge",
+      "gridPos": {"h": 8, "w": 6, "x": 18, "y": 8},
+      "targets": [
+        {
+          "expr": "1 - (sum(rate(ai_hallucination_detected_total{tenant_id=~\"$tenant_id\"}[1h])) / clamp_min(sum(rate(ai_llm_requests_total{tenant_id=~\"$tenant_id\"}[1h])), 1))"
+        }
+      ],
+      "fieldConfig": {"defaults": {"min": 0, "max": 1}}
+    }
+  ]
+}

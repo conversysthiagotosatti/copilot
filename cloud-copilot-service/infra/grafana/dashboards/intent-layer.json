@@ -1,0 +1,110 @@
+{
+  "title": "Conversys — Intent Layer (AI Runtime Brain)",
+  "uid": "intent-layer",
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "schemaVersion": 39,
+  "tags": ["intent", "ai-runtime", "security", "conversys"],
+  "panels": [
+    {
+      "title": "1 — Intent distribution",
+      "type": "piechart",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 0 },
+      "targets": [{
+        "expr": "sum(increase(cloud_copilot_intent_distribution_total[1h])) by (intent)",
+        "legendFormat": "{{intent}}"
+      }]
+    },
+    {
+      "title": "2 — Intent classification latency P50/P95/P99",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 16, "x": 8, "y": 0 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum(rate(cloud_copilot_intent_classification_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "P50"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_intent_classification_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "P95"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(cloud_copilot_intent_classification_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "P99"
+        }
+      ]
+    },
+    {
+      "title": "3 — RAG avoidance rate",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 8 },
+      "targets": [{
+        "expr": "sum(rate(cloud_copilot_intent_rag_avoided_total[5m])) / clamp_min(sum(rate(cloud_copilot_intent_distribution_total[5m])), 1)",
+        "legendFormat": "avoidance ratio"
+      }]
+    },
+    {
+      "title": "4 — Retrievals saved",
+      "type": "stat",
+      "gridPos": { "h": 7, "w": 4, "x": 8, "y": 8 },
+      "targets": [{
+        "expr": "sum(increase(cloud_copilot_intent_retrieval_saved_total[1h]))",
+        "legendFormat": "saved/h"
+      }]
+    },
+    {
+      "title": "5 — Token savings (intent layer)",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 8 },
+      "targets": [{
+        "expr": "sum(rate(cloud_copilot_intent_tokens_saved_total[5m]))",
+        "legendFormat": "tokens/s (est.)"
+      }]
+    },
+    {
+      "title": "6 — Security intent by risk",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 15 },
+      "targets": [{
+        "expr": "sum(rate(cloud_copilot_intent_security_total[5m])) by (risk)",
+        "legendFormat": "{{risk}}"
+      }]
+    },
+    {
+      "title": "7 — Blocked requests",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 15 },
+      "targets": [{
+        "expr": "sum(rate(cloud_copilot_intent_blocked_total[5m]))",
+        "legendFormat": "blocked/s"
+      }]
+    },
+    {
+      "title": "8 — Tool routing",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 15 },
+      "targets": [{
+        "expr": "sum(rate(cloud_copilot_intent_tool_routing_total[5m])) by (tool)",
+        "legendFormat": "{{tool}}"
+      }]
+    },
+    {
+      "title": "9 — Workflow routing",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 22 },
+      "targets": [{
+        "expr": "sum(rate(cloud_copilot_intent_workflow_routing_total[5m])) by (workflow)",
+        "legendFormat": "{{workflow}}"
+      }]
+    },
+    {
+      "title": "10 — Chat outcomes (intent blocked vs success)",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 22 },
+      "targets": [{
+        "expr": "sum(rate(cloud_copilot_chat_requests_total[5m])) by (outcome)",
+        "legendFormat": "{{outcome}}"
+      }]
+    }
+  ]
+}

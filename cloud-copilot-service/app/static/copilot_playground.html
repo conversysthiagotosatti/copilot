@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Copilot — playground FastAPI</title>
+  <style>
+    :root {
+      --teal: #0f766e;
+      --teal-dark: #115e59;
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --card: #334155;
+      --border: #475569;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #2dd4bf;
+      --err: #f87171;
+      --ok: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    header {
+      background: linear-gradient(135deg, var(--teal-dark), var(--teal));
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+    header p { margin: 0.35rem 0 0; font-size: 0.85rem; opacity: 0.92; }
+    header code { background: rgb(0 0 0 / 25%); padding: 0.1rem 0.35rem; border-radius: 4px; }
+    main {
+      display: grid;
+      grid-template-columns: minmax(280px, 340px) 1fr;
+      gap: 0;
+      min-height: calc(100vh - 72px);
+      min-width: 0;
+    }
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+    }
+    aside {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 1rem;
+      overflow-y: auto;
+      min-width: 0;
+    }
+    section.chat-area {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+    }
+    .tabs {
+      display: flex;
+      gap: 0;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .tabs button {
+      flex: 1;
+      padding: 0.65rem;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+    }
+    .tabs button.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: rgb(45 212 191 / 8%);
+    }
+    .panel { display: none; flex: 1; flex-direction: column; min-height: 0; }
+    .panel.active { display: flex; }
+    label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 0.3rem;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 0.5rem 0.6rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--card);
+      color: var(--text);
+      font-size: 0.85rem;
+      margin-bottom: 0.7rem;
+    }
+    textarea { resize: vertical; font-family: inherit; }
+    .field-sm { margin-bottom: 0.55rem; }
+    .row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      margin-bottom: 0.7rem;
+    }
+    .row input[type="checkbox"] { width: auto; margin: 0; }
+    .row span { font-size: 0.85rem; }
+    .btn {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 0.55rem 0.9rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .btn-primary { background: var(--teal); color: #fff; width: 100%; }
+    .btn-primary:hover { background: var(--teal-dark); }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      width: 100%;
+      margin-top: 0.35rem;
+    }
+    .status-pill {
+      display: inline-block;
+      font-size: 0.75rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 999px;
+      margin-bottom: 0.75rem;
+    }
+    .status-pill.ok { background: rgb(74 222 128 / 15%); color: var(--ok); }
+    .status-pill.err { background: rgb(248 113 113 / 15%); color: var(--err); }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .msg {
+      max-width: 92%;
+      padding: 0.75rem 1rem;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--teal-dark);
+      border-bottom-right-radius: 4px;
+    }
+    .msg.assistant {
+      align-self: flex-start;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    .msg.system {
+      align-self: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: transparent;
+      border: 1px dashed var(--border);
+    }
+    .msg .meta {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-top: 0.5rem;
+    }
+    .composer {
+      padding: 1rem;
+      border-top: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .composer textarea {
+      min-height: 80px;
+      margin-bottom: 0.5rem;
+    }
+    .composer .actions { display: flex; gap: 0.5rem; }
+    .composer .actions .btn-primary { flex: 1; width: auto; }
+    pre.json-out {
+      flex: 1;
+      margin: 0;
+      padding: 1rem;
+      overflow: auto;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      background: #0c1222;
+      color: #cbd5e1;
+      min-height: 200px;
+    }
+    .rag-form { padding: 1rem; }
+    h2.side-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0 0 0.75rem;
+    }
+    .hint { font-size: 0.75rem; color: var(--muted); margin: -0.35rem 0 0.65rem; }
+    .image-preview-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+      min-height: 0;
+    }
+    .image-preview-bar:empty { display: none; }
+    .img-chip {
+      position: relative;
+      width: 72px;
+      height: 72px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--card);
+    }
+    .img-chip img { width: 100%; height: 100%; object-fit: cover; }
+    .img-chip button {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 20px;
+      height: 20px;
+      border: none;
+      border-radius: 4px;
+      background: rgb(0 0 0 / 65%);
+      color: #fff;
+      font-size: 12px;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .msg.user .msg-images {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-top: 0.35rem;
+    }
+    .msg.user .msg-images img {
+      max-width: 120px;
+      max-height: 80px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Cloud Copilot — playground FastAPI</h1>
+    <p>Testa <code>POST /api/v1/chat/completions</code> e <code>POST /api/v1/rag/query</code> com JWT HS256 (dev).</p>
+  </header>
+
+  <main>
+    <aside>
+      <h2 class="side-title">Conexão</h2>
+      <div id="health-pill" class="status-pill">Verificando…</div>
+
+      <label for="api-base">API base URL</label>
+      <input id="api-base" type="url" value="" placeholder="mesma origem do playground" />
+      <p class="hint">Use a mesma porta em que abriu esta pagina (ex.: <code id="origin-hint"></code>).</p>
+
+      <label for="tenant-id">Tenant ID</label>
+      <input id="tenant-id" value="550e8400-e29b-41d4-a716-446655440000" />
+
+      <label for="jwt-secret">JWT secret (HS256)</label>
+      <input id="jwt-secret" type="password" value="dev-copilot-jwt-secret-change-me" autocomplete="off" />
+
+      <label for="user-id">User ID (claim)</label>
+      <input id="user-id" value="playground-user" />
+
+      <label for="cliente-id">Cliente ID (Django / CopilotMessage)</label>
+      <input id="cliente-id" type="number" min="1" value="1" />
+      <p class="hint">Grava em CopilotMessage no copilot-cloud-marketplace (:8010).</p>
+
+      <button type="button" class="btn btn-ghost" id="btn-save-config">Salvar no navegador</button>
+      <button type="button" class="btn btn-ghost" id="btn-mint-jwt">Gerar JWT (servidor)</button>
+
+      <h2 class="side-title" style="margin-top:1rem">OpenAI / RAG</h2>
+      <label for="openai-key">OpenAI API key</label>
+      <input id="openai-key" type="password" placeholder="sk-… (ParametroCliente OPEN_API_KEY)" autocomplete="off" />
+      <p class="hint">Enviada no body; não fica no servidor após a requisição.</p>
+
+      <label for="model">Modelo</label>
+      <input id="model" value="gpt-4o-mini" />
+
+      <label for="rag-collection">Collection RAG (opcional)</label>
+      <input id="rag-collection" placeholder="vazio = todas (ctx-both, etc.)" />
+      <p class="hint">Deixe vazio para buscar em todas as colecoes do tenant apos o sync.</p>
+
+      <div class="row">
+        <input type="checkbox" id="use-rag" checked />
+        <span>Usar RAG no chat</span>
+      </div>
+    </aside>
+
+    <section class="chat-area">
+      <div class="tabs">
+        <button type="button" class="tab active" data-tab="chat">Chat</button>
+        <button type="button" class="tab" data-tab="rag">RAG query</button>
+        <button type="button" class="tab" data-tab="raw">Resposta JSON</button>
+      </div>
+
+      <div id="panel-chat" class="panel active">
+        <div id="messages" class="messages">
+          <div class="msg system">Configure a conexão e envie uma mensagem.</div>
+        </div>
+        <div class="composer">
+          <div id="image-preview-bar" class="image-preview-bar"></div>
+          <textarea id="user-input" placeholder="Sua pergunta ao copilot… (Ctrl+V para colar imagem)"></textarea>
+          <div class="actions">
+            <button type="button" class="btn btn-primary" id="btn-send">Enviar</button>
+            <button type="button" class="btn btn-ghost" id="btn-clear">Limpar</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="panel-rag" class="panel">
+        <div class="rag-form">
+          <label for="rag-query">Query</label>
+          <textarea id="rag-query" rows="4" placeholder="Texto para busca vetorial…"></textarea>
+          <label for="rag-top-k">Top K</label>
+          <input id="rag-top-k" type="number" min="1" max="50" value="8" />
+          <button type="button" class="btn btn-primary" id="btn-rag">Buscar RAG</button>
+        </div>
+        <pre id="rag-result" class="json-out">{}</pre>
+      </div>
+
+      <div id="panel-raw" class="panel">
+        <pre id="raw-json" class="json-out">{}</pre>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "cloud_copilot_playground_v1";
+    const messagesEl = document.getElementById("messages");
+    const rawJsonEl = document.getElementById("raw-json");
+    const ragResultEl = document.getElementById("rag-result");
+    const healthPill = document.getElementById("health-pill");
+
+    let sessionId = "playground-" + Math.random().toString(36).slice(2, 10);
+    let chatHistory = [];
+    let pendingImages = [];
+    const MAX_IMAGES = 4;
+
+    function renderImagePreviews() {
+      const bar = document.getElementById("image-preview-bar");
+      bar.innerHTML = "";
+      pendingImages.forEach((img, idx) => {
+        const chip = document.createElement("div");
+        chip.className = "img-chip";
+        const el = document.createElement("img");
+        el.src = img.data_url;
+        el.alt = img.filename || "imagem";
+        const rm = document.createElement("button");
+        rm.type = "button";
+        rm.textContent = "×";
+        rm.title = "Remover";
+        rm.onclick = () => {
+          pendingImages.splice(idx, 1);
+          renderImagePreviews();
+        };
+        chip.appendChild(el);
+        chip.appendChild(rm);
+        bar.appendChild(chip);
+      });
+    }
+
+    function addPendingImage(dataUrl, mime, filename) {
+      if (pendingImages.length >= MAX_IMAGES) {
+        appendSystem("Máximo de " + MAX_IMAGES + " imagens por mensagem.");
+        return;
+      }
+      pendingImages.push({
+        data_url: dataUrl,
+        mime_type: mime || "image/png",
+        filename: filename || "paste.png",
+      });
+      renderImagePreviews();
+    }
+
+    document.getElementById("user-input").addEventListener("paste", (e) => {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type && item.type.startsWith("image/")) {
+          e.preventDefault();
+          const file = item.getAsFile();
+          if (!file) continue;
+          const reader = new FileReader();
+          reader.onload = () => {
+            addPendingImage(reader.result, file.type, file.name || "paste.png");
+          };
+          reader.readAsDataURL(file);
+        }
+      }
+    });
+
+    function defaultApiBase() {
+      return window.location.origin.replace(/\/$/, "");
+    }
+
+    function loadConfig() {
+      const apiEl = document.getElementById("api-base");
+      if (!apiEl.value.trim()) apiEl.value = defaultApiBase();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const cfg = JSON.parse(raw);
+        if (cfg.apiBase) {
+          const origin = defaultApiBase();
+          try {
+            const savedPort = new URL(cfg.apiBase).port || "80";
+            const pagePort = new URL(origin).port || "80";
+            apiEl.value = savedPort === pagePort ? cfg.apiBase : origin;
+          } catch {
+            apiEl.value = cfg.apiBase;
+          }
+        }
+        if (cfg.tenantId) document.getElementById("tenant-id").value = cfg.tenantId;
+        if (cfg.jwtSecret) document.getElementById("jwt-secret").value = cfg.jwtSecret;
+        if (cfg.userId) document.getElementById("user-id").value = cfg.userId;
+        if (cfg.clienteId) document.getElementById("cliente-id").value = cfg.clienteId;
+        if (cfg.openaiKey) document.getElementById("openai-key").value = cfg.openaiKey;
+        if (cfg.model) document.getElementById("model").value = cfg.model;
+        if (cfg.ragCollection) document.getElementById("rag-collection").value = cfg.ragCollection;
+        if (typeof cfg.useRag === "boolean") document.getElementById("use-rag").checked = cfg.useRag;
+      } catch (_) { /* ignore */ }
+    }
+
+    function saveConfig() {
+      const cfg = {
+        apiBase: document.getElementById("api-base").value.trim(),
+        tenantId: document.getElementById("tenant-id").value.trim(),
+        jwtSecret: document.getElementById("jwt-secret").value,
+        userId: document.getElementById("user-id").value.trim(),
+        clienteId: document.getElementById("cliente-id").value.trim(),
+        openaiKey: document.getElementById("openai-key").value,
+        model: document.getElementById("model").value.trim(),
+        ragCollection: document.getElementById("rag-collection").value.trim(),
+        useRag: document.getElementById("use-rag").checked,
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+      appendSystem("Configuração salva no navegador.");
+    }
+
+    function b64url(data) {
+      const str = typeof data === "string" ? data : JSON.stringify(data);
+      return btoa(unescape(encodeURIComponent(str)))
+        .replace(/=/g, "")
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_");
+    }
+
+    async function signJwt(payload, secret) {
+      const header = { alg: "HS256", typ: "JWT" };
+      const part = b64url(header) + "." + b64url(payload);
+      const key = await crypto.subtle.importKey(
+        "raw",
+        new TextEncoder().encode(secret),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"]
+      );
+      const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(part));
+      const sigB64 = btoa(String.fromCharCode(...new Uint8Array(sig)))
+        .replace(/=/g, "")
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_");
+      return part + "." + sigB64;
+    }
+
+    let cachedServerToken = null;
+    let cachedServerTokenExp = 0;
+
+    async function getBearerToken() {
+      const tid = document.getElementById("tenant-id").value.trim();
+      const uid = document.getElementById("user-id").value.trim() || "playground-user";
+      const now = Math.floor(Date.now() / 1000);
+      if (cachedServerToken && cachedServerTokenExp > now + 30) {
+        return cachedServerToken;
+      }
+      try {
+        const url = `${apiBase()}/playground/mint-jwt?tenant_id=${encodeURIComponent(tid)}&user_id=${encodeURIComponent(uid)}`;
+        const r = await fetch(url);
+        if (r.ok) {
+          const data = await r.json();
+          if (data.access_token) {
+            cachedServerToken = data.access_token;
+            cachedServerTokenExp = now + 3500;
+            return cachedServerToken;
+          }
+        }
+      } catch (_) { /* fallback abaixo */ }
+      const secret = document.getElementById("jwt-secret").value;
+      if (!secret) throw new Error("Informe o JWT secret ou use Gerar JWT (servidor).");
+      const payload = {
+        tenant_id: tid,
+        user_id: uid,
+        roles: ["admin"],
+        permissions: ["rag:read", "rag:write", "chat:write", "chat:read", "tenant:admin"],
+        exp: now + 3600,
+      };
+      return signJwt(payload, secret);
+    }
+
+    async function mintJwtFromServer() {
+      cachedServerToken = null;
+      cachedServerTokenExp = 0;
+      try {
+        const token = await getBearerToken();
+        appendSystem("JWT gerado pelo servidor (valido ~1h).");
+        return token;
+      } catch (e) {
+        appendSystem("Falha ao gerar JWT: " + e.message);
+        throw e;
+      }
+    }
+
+    function apiBase() {
+      return document.getElementById("api-base").value.trim().replace(/\/$/, "");
+    }
+
+    function openaiKey() {
+      const k = document.getElementById("openai-key").value.trim();
+      return k || undefined;
+    }
+
+    function appendMessage(role, text, meta, imageUrls) {
+      const el = document.createElement("div");
+      el.className = "msg " + role;
+      const textNode = document.createElement("div");
+      textNode.textContent = text;
+      el.appendChild(textNode);
+      if (imageUrls && imageUrls.length) {
+        const wrap = document.createElement("div");
+        wrap.className = "msg-images";
+        imageUrls.forEach((url) => {
+          const im = document.createElement("img");
+          im.src = url;
+          im.alt = "anexo";
+          wrap.appendChild(im);
+        });
+        el.appendChild(wrap);
+      }
+      if (meta) {
+        const m = document.createElement("div");
+        m.className = "meta";
+        m.textContent = meta;
+        el.appendChild(m);
+      }
+      messagesEl.appendChild(el);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function appendSystem(text) {
+      appendMessage("system", text);
+    }
+
+    async function apiFetch(path, body) {
+      const token = await getBearerToken();
+      const res = await fetch(apiBase() + path, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token,
+          Accept: "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+      const text = await res.text();
+      let data;
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        data = { raw: text };
+      }
+      if (!res.ok) {
+        const detail = data.detail || data.raw || res.statusText;
+        throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+      }
+      return data;
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch(apiBase() + "/health");
+        const data = await res.json();
+        healthPill.textContent = data.status === "ok" ? "API online" : "API respondeu";
+        healthPill.className = "status-pill ok";
+      } catch (e) {
+        healthPill.textContent = "API offline";
+        healthPill.className = "status-pill err";
+      }
+    }
+
+    async function sendChat() {
+      const text = document.getElementById("user-input").value.trim();
+      const imagesToSend = pendingImages.slice();
+      if (!text && !imagesToSend.length) return;
+
+      const btn = document.getElementById("btn-send");
+      btn.disabled = true;
+      const previewUrls = imagesToSend.map((i) => i.data_url);
+      appendMessage("user", text || "(imagem anexada)", null, previewUrls);
+      document.getElementById("user-input").value = "";
+      pendingImages = [];
+      renderImagePreviews();
+
+      chatHistory.push({ role: "user", content: text || "[imagem]" });
+
+      const coll = document.getElementById("rag-collection").value.trim();
+      const clienteId = parseInt(document.getElementById("cliente-id").value, 10) || 1;
+      const metadata = { cliente_id: clienteId, source: "fastapi_playground" };
+      if (coll) metadata.rag_collection = coll;
+      const body = {
+        tenant_id: document.getElementById("tenant-id").value.trim(),
+        session_id: sessionId,
+        messages: chatHistory,
+        model: document.getElementById("model").value.trim() || null,
+        use_rag: document.getElementById("use-rag").checked,
+        temperature: 0.2,
+        metadata,
+      };
+      const key = openaiKey();
+      if (key) body.openai_api_key = key;
+      if (imagesToSend.length) body.images = imagesToSend;
+
+      try {
+        const data = await apiFetch("/api/v1/chat/completions", body);
+        rawJsonEl.textContent = JSON.stringify(data, null, 2);
+        const reply = data.reply || "(sem resposta)";
+        chatHistory.push({ role: "assistant", content: reply });
+        let meta = [];
+        if (data.model_used) meta.push("modelo: " + data.model_used);
+        if (data.total_tokens != null) meta.push("tokens: " + data.total_tokens);
+        else if (data.prompt_tokens != null || data.completion_tokens != null) {
+          meta.push("tokens: " + (data.prompt_tokens || 0) + "+" + (data.completion_tokens || 0));
+        }
+        if (data.citations?.length) meta.push("citações: " + data.citations.length);
+        if (data.gated_reason) meta.push("gate: " + data.gated_reason);
+        if (data.image_validations?.length) {
+          const ok = data.image_validations.filter((v) => v.pertinent).length;
+          meta.push("imagens: " + ok + "/" + data.image_validations.length + " pertinentes");
+        }
+        appendMessage("assistant", reply, meta.join(" · "));
+      } catch (e) {
+        appendSystem("Erro: " + e.message);
+        rawJsonEl.textContent = JSON.stringify({ error: String(e.message) }, null, 2);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function runRagQuery() {
+      const query = document.getElementById("rag-query").value.trim();
+      if (!query) return;
+      const btn = document.getElementById("btn-rag");
+      btn.disabled = true;
+      const coll = document.getElementById("rag-collection").value.trim();
+      const body = {
+        tenant_id: document.getElementById("tenant-id").value.trim(),
+        query,
+        top_k: parseInt(document.getElementById("rag-top-k").value, 10) || 8,
+        collection: coll || null,
+        multi_query: true,
+      };
+      const key = openaiKey();
+      if (key) body.openai_api_key = key;
+
+      try {
+        const data = await apiFetch("/api/v1/rag/query", body);
+        ragResultEl.textContent = JSON.stringify(data, null, 2);
+        rawJsonEl.textContent = JSON.stringify(data, null, 2);
+      } catch (e) {
+        ragResultEl.textContent = JSON.stringify({ error: e.message }, null, 2);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    document.querySelectorAll(".tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        tab.classList.add("active");
+        document.getElementById("panel-" + tab.dataset.tab).classList.add("active");
+      });
+    });
+
+    document.getElementById("btn-send").addEventListener("click", sendChat);
+    document.getElementById("btn-clear").addEventListener("click", () => {
+      chatHistory = [];
+      pendingImages = [];
+      renderImagePreviews();
+      sessionId = "playground-" + Math.random().toString(36).slice(2, 10);
+      messagesEl.innerHTML = "";
+      appendSystem("Histórico limpo. Nova sessão: " + sessionId);
+    });
+    document.getElementById("btn-rag").addEventListener("click", runRagQuery);
+    document.getElementById("btn-save-config").addEventListener("click", saveConfig);
+    document.getElementById("btn-mint-jwt").addEventListener("click", () => mintJwtFromServer());
+    document.getElementById("user-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendChat();
+      }
+    });
+
+    document.getElementById("origin-hint").textContent = defaultApiBase();
+    loadConfig();
+    mintJwtFromServer().catch(() => {});
+    checkHealth();
+    setInterval(checkHealth, 30000);
+  </script>
+</body>
+</html>

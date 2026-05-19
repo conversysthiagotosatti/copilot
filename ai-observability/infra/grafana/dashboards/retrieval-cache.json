@@ -1,0 +1,31 @@
+{
+  "title": "Conversys — Retrieval Cache",
+  "uid": "retrieval-cache",
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "schemaVersion": 39,
+  "tags": ["rag", "redis", "cache", "conversys"],
+  "panels": [
+    {
+      "title": "Retrieval cache hit ratio",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum(rate(cloud_copilot_retrieval_cache_operations_total{result=\"hit\"}[5m])) / clamp_min(sum(rate(cloud_copilot_retrieval_cache_operations_total[5m])), 1)",
+          "legendFormat": "hit ratio"
+        }
+      ]
+    },
+    {
+      "title": "Qdrant queries saved",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum(increase(cloud_copilot_qdrant_queries_saved_total[1h]))"
+        }
+      ]
+    }
+  ]
+}

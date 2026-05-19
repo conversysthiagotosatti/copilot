@@ -1,0 +1,73 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<h1>{{ title }}</h1>
+<p class="help">Consulta o indice vetorial (Qdrant) via cloud-copilot. Informe um <strong>document_id</strong> (ex. <code>rag-doc-4</code>) para listar todos os chunks do documento, ou uma pergunta para busca semantica.</p>
+
+<form method="get" style="margin: 1.5rem 0; padding: 1rem; background: var(--darkened-bg, #f8f8f8); border-radius: 6px;">
+  <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem;">
+    <div>
+      <label for="cliente_id">Cliente ID</label><br>
+      <input type="number" name="cliente_id" id="cliente_id" value="{{ cliente_id }}" style="width: 100%;">
+    </div>
+    <div>
+      <label for="modulo">Modulo</label><br>
+      <select name="modulo" id="modulo" style="width: 100%;">
+        {% for val, label in modulos %}
+        <option value="{{ val }}" {% if modulo == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="collection">Colecao (opcional)</label><br>
+      <input type="text" name="collection" id="collection" value="{{ collection }}" placeholder="docs-both" style="width: 100%;">
+    </div>
+    <div>
+      <label for="document_id">Document ID (opcional)</label><br>
+      <input type="text" name="document_id" id="document_id" value="{{ document_id }}" placeholder="rag-doc-4" style="width: 100%;">
+    </div>
+    <div style="grid-column: 1 / -1;">
+      <label for="query">Pergunta (busca semantica)</label><br>
+      <input type="text" name="query" id="query" value="{{ query }}" style="width: 100%;" placeholder="Deixe vazio se usar document_id">
+    </div>
+  </div>
+  <p style="margin-top: 1rem;">
+    <input type="submit" value="Explorar RAG" class="default">
+    <a href="{% url 'admin:cloud_marketplace_copilot_copilotragdocument_changelist' %}" style="margin-left: 1rem;">Documentos RAG</a>
+  </p>
+</form>
+
+{% if error %}
+<p style="color: #ba2121; font-weight: bold;">{{ error }}</p>
+{% endif %}
+
+{% if mode %}
+<p><strong>Modo:</strong> {{ mode }} · <strong>Backend:</strong> {{ vector_backend|default:"—" }} · <strong>Chunks:</strong> {{ chunks|length }}</p>
+{% endif %}
+
+{% if chunks %}
+<table style="width: 100%; margin-top: 1rem;">
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Score</th>
+      <th>Documento</th>
+      <th>Conteudo</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for c in chunks %}
+    <tr>
+      <td>{{ forloop.counter }}</td>
+      <td>{{ c.score|floatformat:3 }}</td>
+      <td><code>{{ c.document_id }}</code></td>
+      <td><pre style="white-space: pre-wrap; max-height: 200px; overflow: auto; margin: 0; font-size: 12px;">{{ c.text }}</pre></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% elif not error and request.GET %}
+<p>Nenhum chunk encontrado.</p>
+{% endif %}
+{% endblock %}

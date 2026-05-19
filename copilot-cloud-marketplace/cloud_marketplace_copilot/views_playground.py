@@ -1,0 +1,94 @@
+import json
+
+from django.conf import settings
+from django.http import JsonResponse
+from django.utils.decorators import method_decorator
+from django.views import View
+from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.generic import TemplateView
+
+from cloud_marketplace_copilot.serializers import ChatRequestSerializer, ContextRequestSerializer
+from cloud_marketplace_copilot.services import CloudMarketplaceChatService, ConversysApiClient
+from cloud_marketplace_copilot.services.copilot_context_texts import merge_copilot_contexto_textos_into_context
+from cloud_marketplace_copilot.services.conversys_monolith_context import merge_conversys_monolith_into_context
+from cloud_marketplace_copilot.services.local_context import build_local_context_snapshot
+
+
+def _playground_disabled():
+    if not settings.DEBUG:
+        return JsonResponse({"detail": "Playground disponivel apenas com DEBUG=true."}, status=404)
+    return None
+
+
+@method_decorator(ensure_csrf_cookie, name="dispatch")
+class PromptPlaygroundView(TemplateView):
+    template_name = "playground/prompt_tester.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["conversys_api_base"] = settings.CONVERSYS_API_BASE_URL
+        ctx["default_cliente_id"] = 1
+        return ctx
+
+
+class PlaygroundChatView(View):
+    """Processa chat no processo Django (sem DRF / JWT do copilot)."""
+
+    def post(self, request):
+        blocked = _playground_disabled()
+        if blocked:
+            return blocked
+        try:
+            data = json.loads(request.body or "{}")
+        except json.JSONDecodeError:
+            return JsonResponse({"detail": "JSON invalido."}, status=400)
+
+        ser = ChatRequestSerializer(data=data)
+        if not ser.is_valid():
+            return JsonResponse(ser.errors, status=400)
+
+        vd = ser.validated_data
+        conversys_token = (data.get("conversys_token") or "").strip() or None
+        local_only = not bool(data.get("use_remote_context"))
+
+        svc = CloudMarketplaceChatService(bearer_token=conversys_token)
+        result = svc.chat(
+            message=vd["message"],
+            cliente_id=vd["cliente_id"],
+            user=None,
+            session_id=vd.get("session_id"),
+            module=vd.get("module"),
+            use_conversys_engine=vd.get("use_conversys_engine", False) and not local_only,
+            local_only=local_only,
+            expose_llm_prompt=True,
+        )
+        if result.get("error") == "message_required":
+            return JsonResponse(result, status=400)
+        if result.get("error") == "copilot_disabled":
+            return JsonResponse(result, status=503)
+        return JsonResponse(result)
+
+
+class PlaygroundContextView(View):
+    """Contexto apenas do banco local (playground)."""
+
+    def get(self, request):
+        blocked = _playground_disabled()
+        if blocked:
+            return blocked
+        ser = ContextRequestSerializer(data=request.GET)
+        if not ser.is_valid():
+            return JsonResponse(ser.errors, status=400)
+        vd = ser.validated_data
+        use_remote = request.GET.get("use_remote_context", "").lower() in ("1", "true", "yes")
+        module = vd.get("module") or "both"
+        cliente_id = vd["cliente_id"]
+
+        if use_remote:
+            token = (request.GET.get("conversys_token") or "").strip() or None
+            snapshot = ConversysApiClient(bearer_token=token).build_context_snapshot(cliente_id, module)
+        else:
+            snapshot = build_local_context_snapshot(cliente_id, module)
+            snapshot = merge_conversys_monolith_into_context(snapshot, cliente_id, module)
+            snapshot = merge_copilot_contexto_textos_into_context(snapshot, cliente_id, module)
+        return JsonResponse(snapshot)

@@ -1,0 +1,22 @@
+name: Deploy Kubernetes (stub)
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment label
+        required: true
+        default: staging
+
+# Replace kubeconfig/cluster auth, image tagging, and apply/helm invocation for your pipeline.
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy placeholder
+        run: |
+          echo "Stub: kubectl apply -n cloud-copilot -f cloud-copilot-service/infra/k8s/"
+          echo "Stub: helm upgrade --install cloud-copilot cloud-copilot-service/infra/helm/cloud-copilot -n cloud-copilot"
+          echo "Environment: ${{ inputs.environment }}"

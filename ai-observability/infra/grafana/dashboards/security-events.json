@@ -1,0 +1,18 @@
+{
+  "title": "Security Events",
+  "uid": "security-events",
+  "refresh": "1m",
+  "time": { "from": "now-6h", "to": "now" },
+  "schemaVersion": 39,
+  "tags": ["security"],
+  "panels": [
+    {
+      "title": "Security Events by Severity",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 0},
+      "targets": [
+        {"expr": "sum(rate(ai_security_events_total[5m])) by (severity, event)", "legendFormat": "{{severity}} {{event}}"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Teste de prompts — Copilot Cloud + Marketplace</title>
+  <style>
+    :root {
+      --teal: #0f766e;
+      --teal-dark: #115e59;
+      --bg: #f1f5f9;
+      --card: #fff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    header {
+      background: linear-gradient(135deg, var(--teal-dark), var(--teal));
+      color: #f0fdfa;
+      padding: 1.25rem 1.5rem;
+    }
+    header h1 { margin: 0; font-size: 1.35rem; font-weight: 600; }
+    header p { margin: 0.35rem 0 0; opacity: 0.9; font-size: 0.9rem; }
+    main {
+      max-width: 1100px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1.5rem;
+      display: grid;
+      gap: 1.25rem;
+      grid-template-columns: 320px 1fr;
+      min-width: 0;
+    }
+    main > aside,
+    main > section {
+      min-width: 0;
+    }
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      box-shadow: 0 1px 3px rgb(15 23 42 / 6%);
+      max-width: 100%;
+      min-width: 0;
+    }
+    .card h2 {
+      margin: 0 0 1rem;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+      color: var(--muted);
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 0.55rem 0.65rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      margin-bottom: 0.85rem;
+    }
+    textarea { resize: vertical; min-height: 120px; font-family: inherit; }
+    #prompt-input { min-height: 140px; }
+    .row { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.85rem; }
+    .row input[type="checkbox"] { width: auto; margin: 0; }
+    .row label.inline { margin: 0; font-weight: 500; color: var(--text); }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 0.6rem 1rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .btn-primary { background: var(--teal); color: #fff; width: 100%; }
+    .btn-primary:hover { background: var(--teal-dark); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary {
+      background: #fff;
+      color: var(--teal-dark);
+      border: 1px solid var(--border);
+      width: 100%;
+      margin-top: 0.5rem;
+    }
+    .chat {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      max-height: 55vh;
+      overflow-x: hidden;
+      overflow-y: auto;
+      padding-right: 0.25rem;
+      min-width: 0;
+    }
+    .bubble {
+      padding: 0.75rem 1rem;
+      border-radius: 12px;
+      font-size: 0.92rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      max-width: 100%;
+    }
+    .bubble.user {
+      background: #ccfbf1;
+      align-self: flex-end;
+      max-width: 85%;
+      border-bottom-right-radius: 4px;
+    }
+    .bubble.assistant {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      align-self: flex-start;
+      max-width: 95%;
+    }
+    .bubble.system {
+      background: #fef3c7;
+      font-size: 0.8rem;
+      align-self: stretch;
+      max-width: 100%;
+    }
+    .meta {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 0.35rem;
+    }
+    .error {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      padding: 0.75rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      display: none;
+    }
+    .error.visible { display: block; }
+    pre.json {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 1rem;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      overflow-x: auto;
+      overflow-y: auto;
+      max-width: 100%;
+      max-height: 200px;
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+    .token-hint { font-size: 0.75rem; color: var(--muted); word-break: break-all; }
+    details { margin-bottom: 0.85rem; font-size: 0.85rem; max-width: 100%; min-width: 0; }
+    details summary { cursor: pointer; color: var(--teal-dark); font-weight: 600; }
+    .llm-consolidated-panel {
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      max-width: 100%;
+      min-width: 0;
+    }
+    .llm-consolidated-panel h2 {
+      margin: 0 0 0.5rem;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    #llm-prompt-consolidated {
+      max-height: min(52vh, 560px);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Teste de prompts</h1>
+    <p>Processamento <strong>local</strong> no Django — <code>POST /playground/chat/</code> (sem JWT da API REST)</p>
+  </header>
+
+  <main>
+    <aside>
+      <div class="card">
+        <h2>Parâmetros</h2>
+        <label for="cliente-id">Cliente ID</label>
+        <input id="cliente-id" type="number" min="1" value="{{ default_cliente_id }}" />
+
+        <label for="module">Módulo</label>
+        <select id="module">
+          <option value="both" selected>Cloud + Marketplace</option>
+          <option value="cloud">Cloud</option>
+          <option value="marketplace">Marketplace</option>
+        </select>
+
+        <label for="session-id">Session ID (opcional)</label>
+        <input id="session-id" type="number" placeholder="continuar conversa" />
+
+        <button type="button" class="btn-secondary" id="btn-context">Carregar contexto local</button>
+      </div>
+
+      <div class="card">
+        <h2>Avançado (opcional)</h2>
+        <details>
+          <summary>Chamar APIs do Conversys (remoto)</summary>
+          <div class="row" style="margin-top:0.75rem">
+            <input type="checkbox" id="use-remote" />
+            <label class="inline" for="use-remote">Usar contexto remoto ({{ conversys_api_base }})</label>
+          </div>
+          <label for="conversys-token">Token Conversys (access do novo_login)</label>
+          <textarea id="conversys-token" rows="2" placeholder="Opcional — só se marcar remoto"></textarea>
+          <div class="row">
+            <input type="checkbox" id="use-engine" />
+            <label class="inline" for="use-engine">Motor Conversys (cloud/copilot/chat)</label>
+          </div>
+        </details>
+        <p class="token-hint">Por padrão, o chat usa apenas o Postgres local (clientes + parâmetros).</p>
+      </div>
+    </aside>
+
+    <section>
+      <div class="card" style="display:flex;flex-direction:column;min-height:70vh">
+        <h2>Conversa</h2>
+        <div id="error" class="error"></div>
+        <div id="chat" class="chat"></div>
+
+        <div id="llm-consolidated-panel" class="llm-consolidated-panel" hidden>
+          <h2>Prompt consolidado enviado ao LLM</h2>
+          <p id="llm-consolidated-meta" class="meta" style="margin:0 0 0.5rem"></p>
+          <pre id="llm-prompt-consolidated" class="json"></pre>
+        </div>
+
+        <details id="llm-prompt-wrap" hidden style="margin-top:0.75rem">
+          <summary>Detalhe por mensagem (system / user)</summary>
+          <p id="llm-prompt-meta" class="meta" style="margin:0.5rem 0"></p>
+          <p class="token-hint" style="margin-bottom:0.35rem">System</p>
+          <pre id="llm-prompt-system" class="json" style="max-height:200px;margin-bottom:0.75rem"></pre>
+          <p class="token-hint" style="margin-bottom:0.35rem">User</p>
+          <pre id="llm-prompt-user" class="json" style="max-height:320px"></pre>
+        </details>
+
+        <label for="prompt-input" style="margin-top:1rem">Prompt</label>
+        <textarea id="prompt-input" placeholder="Ex.: Quais parâmetros existem para este cliente?"></textarea>
+
+        <button type="button" class="btn-primary" id="btn-send">Enviar prompt</button>
+
+        <h2 style="margin-top:1.25rem">Última resposta (JSON)</h2>
+        <pre id="json-out" class="json">{}</pre>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const state = { sessionId: null };
+
+    function getCsrfToken() {
+      const m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+      return m ? decodeURIComponent(m[1]) : "";
+    }
+
+    function jsonHeaders() {
+      return {
+        "Content-Type": "application/json",
+        "X-CSRFToken": getCsrfToken(),
+      };
+    }
+
+    function showError(msg) {
+      const el = $("error");
+      if (!msg) {
+        el.classList.remove("visible");
+        el.textContent = "";
+        return;
+      }
+      el.textContent = msg;
+      el.classList.add("visible");
+    }
+
+    function addBubble(role, text, meta) {
+      const div = document.createElement("div");
+      div.className = "bubble " + role;
+      div.textContent = text;
+      if (meta) {
+        const m = document.createElement("div");
+        m.className = "meta";
+        m.textContent = meta;
+        div.appendChild(m);
+      }
+      $("chat").appendChild(div);
+      $("chat").scrollTop = $("chat").scrollHeight;
+    }
+
+    function requestBody(extra) {
+      const body = {
+        cliente_id: parseInt($("cliente-id").value, 10),
+        module: $("module").value,
+        use_conversys_engine: $("use-engine").checked,
+        use_remote_context: $("use-remote").checked,
+        ...extra,
+      };
+      const token = $("conversys-token").value.trim();
+      if (token) body.conversys_token = token;
+      const sid = $("session-id").value.trim();
+      if (sid) body.session_id = parseInt(sid, 10);
+      else if (state.sessionId) body.session_id = state.sessionId;
+      return body;
+    }
+
+    $("btn-context").addEventListener("click", async () => {
+      showError("");
+      const clienteId = parseInt($("cliente-id").value, 10);
+      const module = $("module").value;
+      const remote = $("use-remote").checked ? "1" : "0";
+      let url = "/playground/context/?cliente_id=" + clienteId + "&module=" + module + "&use_remote_context=" + remote;
+      const token = $("conversys-token").value.trim();
+      if (token) url += "&conversys_token=" + encodeURIComponent(token);
+      try {
+        const res = await fetch(url, { headers: { "X-CSRFToken": getCsrfToken() } });
+        const data = await res.json();
+        if (!res.ok) throw new Error(JSON.stringify(data));
+        $("json-out").textContent = JSON.stringify(data, null, 2);
+        addBubble("system", remote === "1" ? "Contexto remoto carregado." : "Contexto local (banco) carregado.");
+      } catch (e) {
+        showError("Contexto: " + e.message);
+      }
+    });
+
+    $("btn-send").addEventListener("click", async () => {
+      showError("");
+      const message = $("prompt-input").value.trim();
+      if (!message) {
+        showError("Digite um prompt.");
+        return;
+      }
+      const clienteId = parseInt($("cliente-id").value, 10);
+      if (!clienteId) {
+        showError("Informe cliente_id válido.");
+        return;
+      }
+      if ($("use-remote").checked && !$("conversys-token").value.trim()) {
+        showError("Para contexto remoto, cole o token do novo_login do Conversys.");
+        return;
+      }
+
+      addBubble("user", message);
+      $("prompt-input").value = "";
+      $("btn-send").disabled = true;
+
+      try {
+        const res = await fetch("/playground/chat/", {
+          method: "POST",
+          headers: jsonHeaders(),
+          credentials: "same-origin",
+          body: JSON.stringify(requestBody({ message })),
+        });
+        const data = await res.json();
+        $("json-out").textContent = JSON.stringify(data, null, 2);
+        if (!res.ok) throw new Error(data.detail || JSON.stringify(data));
+
+        const wrap = $("llm-prompt-wrap");
+        const panel = $("llm-consolidated-panel");
+        wrap.hidden = true;
+        panel.hidden = true;
+        $("llm-prompt-consolidated").textContent = "";
+        if (data.llm_prompt && data.llm_prompt.messages) {
+          let consolidated = data.llm_prompt.consolidated;
+          if (!consolidated) {
+            consolidated = data.llm_prompt.messages
+              .map(function (m) {
+                return "[" + String(m.role || "").toUpperCase() + "]\n" + String(m.content || "");
+              })
+              .join("\n\n");
+          }
+          panel.hidden = false;
+          $("llm-consolidated-meta").textContent =
+            "model: " + data.llm_prompt.model + " · max_tokens: " + data.llm_prompt.max_tokens;
+          $("llm-prompt-consolidated").textContent = consolidated;
+
+          wrap.hidden = false;
+          wrap.open = false;
+          $("llm-prompt-meta").textContent =
+            "model: " + data.llm_prompt.model + " · max_tokens: " + data.llm_prompt.max_tokens;
+          const msgs = data.llm_prompt.messages;
+          const sys = msgs.find((m) => m.role === "system");
+          const usr = msgs.find((m) => m.role === "user");
+          $("llm-prompt-system").textContent = sys ? sys.content : "(sem system)";
+          $("llm-prompt-user").textContent = usr ? usr.content : "(sem user)";
+        } else if (data.llm_prompt_note) {
+          addBubble("system", data.llm_prompt_note);
+        }
+
+        state.sessionId = data.session_id;
+        $("session-id").value = data.session_id;
+        addBubble(
+          "assistant",
+          data.reply || "(sem reply)",
+          "engine: " + data.engine + " · intent: " + data.intent + " · session: " + data.session_id
+        );
+      } catch (e) {
+        showError("Chat: " + e.message);
+        addBubble("system", "Erro na requisição.");
+      } finally {
+        $("btn-send").disabled = false;
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.ctrlKey && e.key === "Enter") $("btn-send").click();
+    });
+  </script>
+</body>
+</html>

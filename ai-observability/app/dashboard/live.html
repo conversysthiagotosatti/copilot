@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Runtime Observability</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --panel: #121820;
+      --border: #1e2a3a;
+      --text: #e8eef7;
+      --muted: #8b9cb3;
+      --accent: #3d8bfd;
+      --ok: #3dd68c;
+      --warn: #f5a524;
+      --danger: #f31260;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #101722 0%, var(--bg) 100%);
+    }
+    h1 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+    .controls { display: flex; gap: 0.75rem; align-items: center; margin-left: auto; }
+    select, input, button {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.5rem 0.75rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+    button { cursor: pointer; background: var(--accent); border-color: transparent; }
+    button:hover { filter: brightness(1.08); }
+    button.secondary { background: var(--panel); border: 1px solid var(--border); color: var(--muted); }
+    button.secondary:hover { color: var(--text); filter: none; }
+    .status { font-size: 0.85rem; color: var(--muted); }
+    main { padding: 1.25rem 1.5rem 2rem; max-width: 1400px; margin: 0 auto; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.1rem;
+    }
+    .card label { display: block; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.35rem; }
+    .card .value { font-size: 1.6rem; font-weight: 600; }
+    .card .sub { font-size: 0.8rem; color: var(--muted); margin-top: 0.25rem; }
+    .health-ok { color: var(--ok); }
+    .health-warn { color: var(--warn); }
+    .health-bad { color: var(--danger); }
+    .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 900px) { .panels { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+    }
+    .panel h2 { margin: 0 0 0.75rem; font-size: 0.95rem; font-weight: 600; }
+    canvas { width: 100%; height: 200px; display: block; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 500; }
+    .type-pills { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .pill {
+      background: #1a2433;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.25rem 0.65rem;
+      font-size: 0.78rem;
+    }
+    .error { color: var(--danger); padding: 1rem; }
+    [hidden] { display: none !important; }
+    .latency-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 1rem;
+    }
+    .latency-card h3 { margin: 0 0 0.5rem; font-size: 0.85rem; color: var(--muted); font-weight: 500; }
+    .latency-row { display: flex; justify-content: space-between; font-size: 0.9rem; padding: 0.2rem 0; }
+    .latency-row strong { color: var(--accent); font-weight: 600; }
+    .latency-card .samples { font-size: 0.75rem; color: var(--muted); margin-top: 0.5rem; }
+    .sev-critical { color: var(--danger); font-weight: 600; }
+    .sev-high { color: var(--warn); font-weight: 600; }
+    .sev-info, .sev-medium { color: var(--muted); }
+    .event-code { font-size: 0.78rem; color: var(--accent); }
+    .pipeline-wrap { margin-top: 0.5rem; }
+    .pipeline-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 0.75rem;
+      font-size: 0.82rem;
+    }
+    .pipeline-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .pipeline-legend i {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+    }
+    canvas.pipeline-chart { height: 120px; margin-bottom: 0.75rem; }
+    canvas.event-timing-chart { height: 220px; display: block; width: 100%; }
+    .pipeline-scale {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 0.25rem;
+    }
+    .pipeline-table { margin-top: 0.75rem; font-size: 0.85rem; }
+    .pipeline-toggle { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; }
+    .pipeline-toggle button {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 0.25rem 0.6rem;
+      font-size: 0.78rem;
+    }
+    .pipeline-toggle button.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+    }
+    .reports-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+    .reports-header h2 { margin: 0; flex: 1 1 200px; }
+    .report-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .report-tabs button {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 0.4rem 0.85rem;
+      font-size: 0.85rem;
+    }
+    .report-tabs button.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+    }
+    .report-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+    .report-actions button.pdf {
+      background: #1a3d2e;
+      border: 1px solid #2d6a4f;
+      color: #95d5b2;
+    }
+    .report-actions button.pdf:hover { filter: brightness(1.1); }
+    .report-preview {
+      background: #0d1219;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      font-size: 0.88rem;
+      line-height: 1.5;
+      max-height: 420px;
+      overflow-y: auto;
+    }
+    .report-preview h3 { margin: 0 0 0.5rem; font-size: 1rem; color: var(--accent); }
+    .report-preview .summary { color: var(--muted); margin-bottom: 0.75rem; }
+    .report-preview ul.recs { margin: 0.5rem 0 0; padding-left: 1.2rem; color: var(--warn); }
+    .report-kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 0.5rem;
+      margin: 0.75rem 0;
+    }
+    .report-kpi {
+      background: #1a2433;
+      border-radius: 8px;
+      padding: 0.5rem 0.65rem;
+      font-size: 0.8rem;
+    }
+    .report-kpi strong { display: block; font-size: 1rem; color: var(--text); margin-top: 0.15rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Conversys AI Runtime Observability</h1>
+    <div class="controls">
+      <label>
+        <span class="status">Tenant</span>
+        <select id="tenant"></select>
+      </label>
+      <label>
+        <span class="status">De</span>
+        <input type="date" id="dateFrom" />
+      </label>
+      <label>
+        <span class="status">Até</span>
+        <input type="date" id="dateTo" />
+      </label>
+      <button type="button" class="secondary" id="preset7d" title="Últimos 7 dias">7 dias</button>
+      <button type="button" id="refreshBtn">Atualizar agora</button>
+      <span class="status" id="countdown">Próxima atualização em 60s</span>
+    </div>
+  </header>
+  <main>
+    <div id="error" class="error" hidden></div>
+    <div class="grid" id="kpis"></div>
+    <section class="panel" style="margin-bottom: 1rem;" id="reports-section">
+      <div class="reports-header">
+        <h2>Relatórios</h2>
+        <div class="report-tabs" id="reportTabs">
+          <button type="button" class="active" data-report="executive">Executivo (CEO / Board)</button>
+          <button type="button" data-report="managerial">Gerencial</button>
+          <button type="button" data-report="operational">Operacional</button>
+        </div>
+      </div>
+      <p class="status" style="margin: 0 0 0.75rem;">
+        Período e tenant seguem os filtros do cabeçalho. Executivo consolida todos os tenants por padrão.
+      </p>
+      <div class="report-actions">
+        <button type="button" class="secondary" id="loadReportBtn">Atualizar prévia</button>
+        <button type="button" class="pdf" id="pdfExecutive">PDF Executivo</button>
+        <button type="button" class="pdf" id="pdfManagerial">PDF Gerencial</button>
+        <button type="button" class="pdf" id="pdfOperational">PDF Operacional</button>
+      </div>
+      <div id="reportPreview" class="report-preview">
+        <span class="status">Selecione um tipo e clique em &quot;Atualizar prévia&quot; ou baixe o PDF.</span>
+      </div>
+    </section>
+    <section class="panel" style="margin-bottom: 1rem;">
+      <h2 id="title-pipeline">Pipeline do copilot — tempo por etapa</h2>
+      <p class="status" style="margin: 0 0 0.5rem;" id="pipeline-note">Decomposicao passo a passo: RAG → LLM → persistencia e telemetria.</p>
+      <div class="pipeline-toggle">
+        <button type="button" class="active" data-metric="p50_ms">P50 (mediana)</button>
+        <button type="button" data-metric="p95_ms">P95</button>
+      </div>
+      <div class="pipeline-wrap">
+        <div class="pipeline-legend" id="pipeline-legend"></div>
+        <canvas id="pipeline-chart" class="pipeline-chart" width="800" height="120"></canvas>
+        <div class="pipeline-scale" id="pipeline-scale"></div>
+        <table class="pipeline-table">
+          <thead>
+            <tr>
+              <th>Etapa</th>
+              <th>P50</th>
+              <th>P95</th>
+              <th>P99</th>
+              <th>Amostras</th>
+            </tr>
+          </thead>
+          <tbody id="pipeline-table"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel" style="margin-bottom: 1rem;">
+      <h2 id="title-latency">Latência — P95 / P99</h2>
+      <div class="latency-grid" id="latency"></div>
+    </section>
+    <section class="panel" style="margin-bottom: 1rem;">
+      <h2>Tabela de preço — USD por 1 milhão de tokens</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Modelo</th>
+            <th>Entrada (USD/1M)</th>
+            <th>Saída (USD/1M)</th>
+            <th>Moeda</th>
+            <th>Vigência desde</th>
+          </tr>
+        </thead>
+        <tbody id="token-prices"></tbody>
+      </table>
+    </section>
+    <section class="panel" style="margin-bottom: 1rem;">
+      <h2>Consultas com custo calculado</h2>
+      <p class="status" style="margin: 0 0 0.75rem;">Custo estimado na data/hora da consulta, conforme tabela vigente.</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Consulta (data/hora)</th>
+            <th>Modelo</th>
+            <th>Tokens in</th>
+            <th>Tokens out</th>
+            <th>Preço in/1M</th>
+            <th>Preço out/1M</th>
+            <th>Custo (USD)</th>
+          </tr>
+        </thead>
+        <tbody id="costed-messages"></tbody>
+      </table>
+    </section>
+    <div class="panels">
+      <section class="panel">
+        <h2 id="title-chart">Eventos no período</h2>
+        <canvas id="chart" width="600" height="200"></canvas>
+      </section>
+      <section class="panel">
+        <h2 id="title-types">Eventos por tipo</h2>
+        <div id="types" class="type-pills"></div>
+      </section>
+    </div>
+    <div class="panels" style="margin-top: 1rem;">
+      <section class="panel">
+        <h2 id="title-rag-timing">rag.retrieval.completed — tempo por evento</h2>
+        <p class="status" style="margin: 0 0 0.5rem;">Ultimas 15 consultas — duracao de cada recuperacao RAG (eixo Y em segundos).</p>
+        <canvas id="chart-rag-timing" class="event-timing-chart" width="600" height="220"></canvas>
+      </section>
+      <section class="panel">
+        <h2 id="title-llm-timing">llm.execution.completed — tempo por evento</h2>
+        <p class="status" style="margin: 0 0 0.5rem;">Ultimas 15 consultas — tempo total (end-to-end) de cada conclusao LLM.</p>
+        <canvas id="chart-llm-timing" class="event-timing-chart" width="600" height="220"></canvas>
+      </section>
+    </div>
+    <section class="panel" style="margin-top: 1rem;">
+      <h2 id="title-rag-llm-compare">RAG vs LLM — ultimas 15 consultas</h2>
+      <p class="status" style="margin: 0 0 0.5rem;">
+        Barras agrupadas por consulta (trace): <span style="color:#2dd4bf;">RAG</span> e <span style="color:#3d8bfd;">LLM</span> lado a lado.
+      </p>
+      <canvas id="chart-rag-llm-compare" class="event-timing-chart" width="1200" height="260"></canvas>
+    </section>
+    <section class="panel" style="margin-top: 1rem;" id="security-section">
+      <h2 id="title-security">Eventos de segurança</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Hora</th>
+            <th>Evento</th>
+            <th>Severidade</th>
+            <th>Trace</th>
+            <th>Detalhe</th>
+          </tr>
+        </thead>
+        <tbody id="security-events"></tbody>
+      </table>
+    </section>
+    <section class="panel" style="margin-top: 1rem;">
+      <h2>Eventos recentes (telemetria)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Data</th>
+            <th>Hora</th>
+            <th>Tipo</th>
+            <th>Processamento</th>
+            <th>Severidade</th>
+            <th>Trace</th>
+            <th>Detalhe</th>
+          </tr>
+        </thead>
+        <tbody id="events"></tbody>
+      </table>
+    </section>
+  </main>
+  <script>
+    const API = "/api/v1/analytics/live";
+    const TENANTS_API = "/api/v1/analytics/tenants";
+    const REPORTS_API = "/api/v1/analytics/reports";
+    let countdown = 60;
+    let periodLabel = "Últimos 7 dias";
+    let activeReportType = "executive";
+
+    function toDateInputValue(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function setDefaultDateRange() {
+      const to = new Date();
+      const from = new Date();
+      from.setDate(from.getDate() - 6);
+      document.getElementById("dateTo").value = toDateInputValue(to);
+      document.getElementById("dateFrom").value = toDateInputValue(from);
+    }
+
+    function applyPreset7Days() {
+      setDefaultDateRange();
+      load();
+    }
+
+    function buildLiveUrl(tenant) {
+      const from = document.getElementById("dateFrom").value;
+      const to = document.getElementById("dateTo").value;
+      const params = new URLSearchParams({ tenant_id: tenant });
+      if (from) params.set("from", from);
+      if (to) params.set("to", to);
+      return `${API}?${params.toString()}`;
+    }
+
+    function buildReportParams(tenant, reportType) {
+      const from = document.getElementById("dateFrom").value;
+      const to = document.getElementById("dateTo").value;
+      const params = new URLSearchParams({ tenant_id: tenant });
+      if (from) params.set("from", from);
+      if (to) params.set("to", to);
+      if (reportType === "executive") params.set("scope", "all");
+      else params.set("scope", "tenant");
+      return params;
+    }
+
+    function buildReportUrl(tenant, reportType, pdf) {
+      const params = buildReportParams(tenant, reportType);
+      const base = `${REPORTS_API}/${reportType}`;
+      return pdf ? `${base}/pdf?${params.toString()}` : `${base}?${params.toString()}`;
+    }
+
+    function renderReportPreview(report) {
+      const el = document.getElementById("reportPreview");
+      const kpiHtml = Object.entries(report.kpis || {}).map(([k, v]) => `
+        <div class="report-kpi">
+          <span>${k.replace(/_/g, " ")}</span>
+          <strong>${typeof v === "number" && k.includes("score") ? (v * 100).toFixed(1) + "%" : v}</strong>
+        </div>
+      `).join("");
+      const sectionsHtml = (report.sections || []).map(s => {
+        const rows = (s.items || []).slice(0, 8).map(row =>
+          `<tr>${Object.values(row).map(c => `<td>${c ?? "—"}</td>`).join("")}</tr>`
+        ).join("");
+        const head = (s.items && s.items[0]) ? Object.keys(s.items[0]).map(k => `<th>${k}</th>`).join("") : "";
+        return `
+          <h4 style="margin:0.75rem 0 0.35rem;font-size:0.9rem;">${s.title}</h4>
+          ${s.narrative ? `<p class="summary">${s.narrative}</p>` : ""}
+          ${rows ? `<table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>` : ""}
+        `;
+      }).join("");
+      const recs = (report.recommendations || []).length
+        ? `<ul class="recs">${report.recommendations.map(r => `<li>${r}</li>`).join("")}</ul>`
+        : "";
+      el.innerHTML = `
+        <h3>${report.title}</h3>
+        <p class="summary">${report.subtitle || ""} · ${report.period_label || ""}</p>
+        <div class="report-kpi-row">${kpiHtml}</div>
+        <p><strong>Resumo:</strong> ${report.executive_summary || ""}</p>
+        ${sectionsHtml}
+        ${recs ? `<p><strong>Recomendações</strong></p>${recs}` : ""}
+      `;
+    }
+
+    async function loadReportPreview() {
+      const tenant = document.getElementById("tenant").value.trim() || "1";
+      const el = document.getElementById("reportPreview");
+      el.innerHTML = '<span class="status">Carregando relatório…</span>';
+      try {
+        const res = await fetch(buildReportUrl(tenant, activeReportType, false));
+        if (!res.ok) throw new Error(await res.text());
+        renderReportPreview(await res.json());
+      } catch (e) {
+        el.innerHTML = `<span class="error">Falha ao carregar relatório: ${e.message}</span>`;
+      }
+    }
+
+    function downloadReportPdf(reportType) {
+      const tenant = document.getElementById("tenant").value.trim() || "1";
+      window.open(buildReportUrl(tenant, reportType, true), "_blank");
+    }
+
+    function updatePeriodTitles(label) {
+      periodLabel = label || periodLabel;
+      const suffix = ` (${periodLabel})`;
+      document.getElementById("title-pipeline").textContent = "Pipeline do copilot — tempo por etapa" + suffix;
+      document.getElementById("title-latency").textContent = "Latência — P95 / P99" + suffix;
+      document.getElementById("title-chart").textContent = "Eventos no período" + suffix;
+      document.getElementById("title-types").textContent = "Eventos por tipo" + suffix;
+      document.getElementById("title-security").textContent = "Eventos de segurança" + suffix;
+      document.getElementById("title-rag-timing").textContent =
+        "rag.retrieval.completed — tempo por evento" + suffix;
+      document.getElementById("title-llm-timing").textContent =
+        "llm.execution.completed — tempo por evento" + suffix;
+      document.getElementById("title-rag-llm-compare").textContent =
+        "RAG vs LLM — ultimas 15 consultas" + suffix;
+    }
+
+    const TIMING_CHART_LIMIT = 15;
+
+    function lastTimingPoints(points) {
+      return (points || []).slice(-TIMING_CHART_LIMIT);
+    }
+
+    function fmtChartTime(iso) {
+      try {
+        const d = new Date(iso);
+        return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      } catch { return ""; }
+    }
+
+    function drawEventTimingChart(canvasId, points, options) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const color = (options && options.color) || "#3d8bfd";
+      const emptyMsg = (options && options.emptyMsg) || "Sem eventos no periodo";
+
+      const data = (points || [])
+        .filter(p => p.processing_ms != null && p.processing_ms > 0)
+        .map(p => ({
+          label: fmtChartTime(p.created_at),
+          seconds: Number(p.processing_ms) / 1000,
+        }));
+
+      if (!data.length) {
+        ctx.fillStyle = "#8b9cb3";
+        ctx.font = "14px sans-serif";
+        ctx.fillText(emptyMsg, 16, h / 2);
+        return;
+      }
+
+      const max = Math.max(...data.map(d => d.seconds), 0.001);
+      const padX = 28;
+      const padTop = 28;
+      const padBottom = 36;
+      const chartH = h - padTop - padBottom;
+      const barW = Math.max(6, (w - padX * 2) / data.length - 3);
+
+      data.forEach((d, i) => {
+        const barH = (chartH * d.seconds) / max;
+        const x = padX + i * (barW + 3);
+        const y = h - padBottom - barH;
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, barW, barH);
+        ctx.fillStyle = "#e8eef7";
+        ctx.font = "10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        const val = d.seconds >= 1 ? d.seconds.toFixed(2) + "s" : Math.round(d.seconds * 1000) + "ms";
+        if (barH > 14 || data.length <= 20) {
+          ctx.fillText(val, x + barW / 2, Math.max(padTop + 4, y - 4));
+        }
+        ctx.save();
+        ctx.translate(x + barW / 2, h - padBottom + 4);
+        ctx.rotate(-0.6);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#8b9cb3";
+        ctx.font = "9px sans-serif";
+        if (data.length <= 30 || i % Math.ceil(data.length / 15) === 0) {
+          ctx.fillText(d.label, 0, 0);
+        }
+        ctx.restore();
+      });
+    }
+
+    function drawRagLlmComparisonChart(canvasId, points) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const data = lastTimingPoints(points);
+      if (!data.length) {
+        ctx.fillStyle = "#8b9cb3";
+        ctx.font = "14px sans-serif";
+        ctx.fillText("Sem consultas com RAG ou LLM no periodo", 16, h / 2);
+        return;
+      }
+
+      const max = Math.max(
+        ...data.flatMap(p => [
+          p.rag_processing_ms ? Number(p.rag_processing_ms) / 1000 : 0,
+          p.llm_processing_ms ? Number(p.llm_processing_ms) / 1000 : 0,
+        ]),
+        0.001,
+      );
+
+      const padX = 36;
+      const padTop = 32;
+      const padBottom = 40;
+      const chartH = h - padTop - padBottom;
+      const groupW = (w - padX * 2) / data.length;
+      const barW = Math.max(5, (groupW - 8) / 2);
+
+      ctx.fillStyle = "#2dd4bf";
+      ctx.fillRect(w - 150, 10, 10, 10);
+      ctx.fillStyle = "#e8eef7";
+      ctx.font = "11px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("RAG", w - 136, 19);
+      ctx.fillStyle = "#3d8bfd";
+      ctx.fillRect(w - 90, 10, 10, 10);
+      ctx.fillStyle = "#e8eef7";
+      ctx.fillText("LLM", w - 76, 19);
+
+      function fmtVal(seconds) {
+        return seconds >= 1 ? seconds.toFixed(2) + "s" : Math.round(seconds * 1000) + "ms";
+      }
+
+      data.forEach((p, i) => {
+        const gx = padX + i * groupW + 2;
+        const label = fmtChartTime(p.created_at);
+
+        if (p.rag_processing_ms != null && p.rag_processing_ms > 0) {
+          const sec = Number(p.rag_processing_ms) / 1000;
+          const barH = (chartH * sec) / max;
+          const y = h - padBottom - barH;
+          ctx.fillStyle = "#2dd4bf";
+          ctx.fillRect(gx, y, barW, barH);
+          ctx.fillStyle = "#e8eef7";
+          ctx.font = "9px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "bottom";
+          if (barH > 12) ctx.fillText(fmtVal(sec), gx + barW / 2, Math.max(padTop + 4, y - 3));
+        }
+
+        if (p.llm_processing_ms != null && p.llm_processing_ms > 0) {
+          const sec = Number(p.llm_processing_ms) / 1000;
+          const barH = (chartH * sec) / max;
+          const y = h - padBottom - barH;
+          const x = gx + barW + 4;
+          ctx.fillStyle = "#3d8bfd";
+          ctx.fillRect(x, y, barW, barH);
+          ctx.fillStyle = "#e8eef7";
+          ctx.font = "9px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "bottom";
+          if (barH > 12) ctx.fillText(fmtVal(sec), x + barW / 2, Math.max(padTop + 4, y - 3));
+        }
+
+        ctx.save();
+        ctx.translate(gx + barW + 2, h - padBottom + 4);
+        ctx.rotate(-0.55);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#8b9cb3";
+        ctx.font = "9px sans-serif";
+        if (data.length <= 20 || i % Math.ceil(data.length / 12) === 0) {
+          ctx.fillText(label, 0, 0);
+        }
+        ctx.restore();
+      });
+    }
+
+    async function initTenants() {
+      const sel = document.getElementById("tenant");
+      try {
+        const res = await fetch(TENANTS_API);
+        const data = await res.json();
+        const tenants = data.tenants || ["1"];
+        const def = data.default || tenants[0];
+        sel.innerHTML = tenants.map(t => `<option value="${t}">${t}</option>`).join("");
+        sel.value = def;
+      } catch {
+        sel.innerHTML = '<option value="1">1</option>';
+        sel.value = "1";
+      }
+    }
+
+    function healthClass(score) {
+      if (score >= 0.85) return "health-ok";
+      if (score >= 0.6) return "health-warn";
+      return "health-bad";
+    }
+
+    function fmtNum(n) {
+      return new Intl.NumberFormat("pt-BR").format(n);
+    }
+
+    function fmtTime(iso) {
+      try {
+        return new Date(iso).toLocaleString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      } catch { return iso; }
+    }
+
+    function fmtDate(iso) {
+      try {
+        return new Date(iso).toLocaleDateString("pt-BR");
+      } catch { return iso; }
+    }
+
+    function fmtTimeMs(iso) {
+      try {
+        const d = new Date(iso);
+        const pad = (n, w = 2) => String(n).padStart(w, "0");
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
+      } catch { return iso; }
+    }
+
+    function fmtLatency(ms) {
+      if (ms == null || ms === undefined) return "—";
+      if (ms >= 1000) return (ms / 1000).toFixed(2) + " s";
+      return Math.round(ms) + " ms";
+    }
+
+    function fmtUsd(n) {
+      if (n == null || n === undefined) return "—";
+      return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 4, maximumFractionDigits: 6 }).format(n);
+    }
+
+    function fmtUsdRate(n) {
+      if (n == null || n === undefined) return "—";
+      return "$" + Number(n).toFixed(4);
+    }
+
+    function renderTokenPrices(rows) {
+      const el = document.getElementById("token-prices");
+      el.innerHTML = (rows || []).length
+        ? rows.map(r => `
+        <tr>
+          <td><strong>${r.display_name}</strong><br><code class="event-code">${r.model_key}</code></td>
+          <td>${fmtUsdRate(r.input_usd_per_1m)}</td>
+          <td>${fmtUsdRate(r.output_usd_per_1m)}</td>
+          <td>${r.currency}</td>
+          <td>${r.effective_from ? fmtTime(r.effective_from) : "—"}</td>
+        </tr>
+      `).join("")
+        : '<tr><td colspan="5">Nenhuma tabela de preço cadastrada. Rode a migration no marketplace.</td></tr>';
+    }
+
+    function renderCostedMessages(rows) {
+      document.getElementById("costed-messages").innerHTML = (rows || []).length
+        ? rows.map(r => `
+        <tr>
+          <td>${fmtTime(r.consulted_at)}</td>
+          <td><code class="event-code">${r.llm_model || "—"}</code></td>
+          <td>${fmtNum(r.prompt_tokens)}</td>
+          <td>${fmtNum(r.completion_tokens)}</td>
+          <td>${fmtUsdRate(r.input_usd_per_1m)}</td>
+          <td>${fmtUsdRate(r.output_usd_per_1m)}</td>
+          <td><strong>${fmtUsd(r.estimated_cost_usd)}</strong></td>
+        </tr>
+      `).join("")
+        : '<tr><td colspan="7">Nenhuma mensagem com custo registrada ainda. Novos chats passam a gravar consulted_at e estimated_cost_usd.</td></tr>';
+    }
+
+    let pipelineMetric = "p50_ms";
+    let lastPipeline = null;
+
+    function renderPipeline(block) {
+      lastPipeline = block;
+      const phases = (block && block.phases) || [];
+      const metric = pipelineMetric;
+      const legend = document.getElementById("pipeline-legend");
+      const table = document.getElementById("pipeline-table");
+      const note = document.getElementById("pipeline-note");
+      if (block && block.metric_note) note.textContent = block.metric_note;
+
+      legend.innerHTML = phases.map(p => `
+        <span><i style="background:${p.color}"></i>${p.label}</span>
+      `).join("") || '<span class="status">Sem dados de pipeline no período</span>';
+
+      table.innerHTML = phases.length ? phases.map(p => `
+        <tr>
+          <td>${p.label}</td>
+          <td>${fmtLatency(p.p50_ms)}</td>
+          <td>${fmtLatency(p.p95_ms)}</td>
+          <td>${fmtLatency(p.p99_ms)}</td>
+          <td>${p.samples || 0}</td>
+        </tr>
+      `).join("") : '<tr><td colspan="5">Envie chats pelo cloud-copilot para popular rag_latency_ms e llm_latency_ms.</td></tr>';
+
+      drawPipelineChart(phases, metric, block);
+    }
+
+    function drawPipelineChart(phases, metric, block) {
+      const canvas = document.getElementById("pipeline-chart");
+      const ctx = canvas.getContext("2d");
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const values = phases.map(p => (p[metric] != null ? Number(p[metric]) : 0));
+      const totalKey = metric === "p50_ms" ? "total_p50_ms" : "total_p95_ms";
+      const total = values.reduce((a, b) => a + b, 0) || (block && block[totalKey]) || 0;
+      if (!total || !phases.length) {
+        ctx.fillStyle = "#8b9cb3";
+        ctx.font = "14px sans-serif";
+        ctx.fillText("Sem amostras para o grafico de pipeline", 16, h / 2);
+        document.getElementById("pipeline-scale").textContent = "";
+        return;
+      }
+
+      const padX = 16;
+      const barY = 36;
+      const barH = 44;
+      const usable = w - padX * 2;
+      let x = padX;
+
+      phases.forEach((p, i) => {
+        const v = values[i];
+        const segW = Math.max(4, (v / total) * usable);
+        ctx.fillStyle = p.color || "#3d8bfd";
+        ctx.fillRect(x, barY, segW, barH);
+        ctx.strokeStyle = "rgba(0,0,0,0.25)";
+        ctx.strokeRect(x, barY, segW, barH);
+        ctx.fillStyle = "#e8eef7";
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "center";
+        const label = v >= 1000 ? (v / 1000).toFixed(1) + "s" : Math.round(v) + "ms";
+        if (segW > 36) ctx.fillText(label, x + segW / 2, barY + barH / 2 + 4);
+        x += segW;
+      });
+
+      const scaleEl = document.getElementById("pipeline-scale");
+      const totalLabel = total >= 1000 ? (total / 1000).toFixed(2) + " s total" : Math.round(total) + " ms total";
+      scaleEl.textContent = `0 → ${totalLabel} (${metric === "p50_ms" ? "P50" : "P95"})`;
+
+      ctx.strokeStyle = "#1e2a3a";
+      ctx.beginPath();
+      ctx.moveTo(padX, barY + barH + 8);
+      ctx.lineTo(w - padX, barY + barH + 8);
+      ctx.stroke();
+    }
+
+
+    function renderLatency(block) {
+      const el = document.getElementById("latency");
+      const items = [
+        { key: "llm", title: "LLM" },
+        { key: "rag", title: "RAG" },
+        { key: "tool", title: "Tools" },
+        { key: "workflow", title: "Workflows" },
+      ];
+      el.innerHTML = items.map(({ key, title }) => {
+        const s = (block && block[key]) || {};
+        const empty = !s.samples;
+        return `
+          <article class="card latency-card">
+            <h3>${title}</h3>
+            <div class="latency-row"><span>P95</span><strong>${empty ? "—" : fmtLatency(s.p95_ms)}</strong></div>
+            <div class="latency-row"><span>P99</span><strong>${empty ? "—" : fmtLatency(s.p99_ms)}</strong></div>
+            ${s.p50_ms != null ? `<div class="latency-row"><span>P50</span><span>${fmtLatency(s.p50_ms)}</span></div>` : ""}
+            <div class="samples">${empty ? "Sem amostras no período" : s.samples + " amostra(s)"}</div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function renderKpis(data) {
+      const sub = data.period_label || periodLabel;
+      const events = data.events_in_period ?? data.events_last_hour;
+      const kpis = [
+        { label: "AI Health", value: (data.ai_health_score * 100).toFixed(1) + "%", cls: healthClass(data.ai_health_score), sub },
+        { label: "Workflow efficiency", value: (data.workflow_efficiency_score * 100).toFixed(1) + "%", cls: healthClass(data.workflow_efficiency_score), sub },
+        { label: "Hallucination rate", value: (data.hallucination_rate * 100).toFixed(2) + "%", cls: data.hallucination_rate > 0.05 ? "health-bad" : "health-ok", sub },
+        { label: "Eventos", value: fmtNum(events), sub },
+        { label: "LLM completions", value: fmtNum(data.llm_completions_1h), sub },
+        { label: "Tokens in", value: fmtNum(data.input_tokens_1h), sub },
+        { label: "Tokens out", value: fmtNum(data.output_tokens_1h), sub },
+        { label: "RAG retrievals", value: fmtNum(data.rag_retrievals_1h), sub },
+        { label: "Security", value: fmtNum(data.security_events_24h), cls: data.security_events_24h > 0 ? "health-warn" : "", sub },
+        { label: "Custo LLM", value: fmtUsd(data.total_cost_usd_24h), sub: "USD estimado · " + sub },
+      ];
+      document.getElementById("kpis").innerHTML = kpis.map(k => `
+        <article class="card">
+          <label>${k.label}</label>
+          <div class="value ${k.cls || ""}">${k.value}</div>
+          ${k.sub ? `<div class="sub">${k.sub}</div>` : ""}
+        </article>
+      `).join("");
+    }
+
+    function drawChart(buckets) {
+      const canvas = document.getElementById("chart");
+      const ctx = canvas.getContext("2d");
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+      if (!buckets.length) {
+        ctx.fillStyle = "#8b9cb3";
+        ctx.font = "14px sans-serif";
+        ctx.fillText("Sem eventos no período", 16, h / 2);
+        return;
+      }
+      const max = Math.max(...buckets.map(b => b.count), 1);
+      const padX = 24;
+      const padTop = 28;
+      const padBottom = 24;
+      const barW = Math.max(4, (w - padX * 2) / buckets.length - 2);
+      const chartH = h - padTop - padBottom;
+      buckets.forEach((b, i) => {
+        const barH = (chartH * b.count) / max;
+        const x = padX + i * (barW + 2);
+        const y = h - padBottom - barH;
+        ctx.fillStyle = "#3d8bfd";
+        ctx.fillRect(x, y, barW, barH);
+        ctx.fillStyle = "#e8eef7";
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        const labelY = Math.max(padTop + 4, y - 4);
+        ctx.fillText(fmtNum(b.count), x + barW / 2, labelY);
+      });
+    }
+
+    function renderTypes(byType) {
+      const el = document.getElementById("types");
+      const entries = Object.entries(byType || {}).sort((a, b) => b[1] - a[1]);
+      el.innerHTML = entries.length
+        ? entries.map(([t, c]) => `<span class="pill">${t}: <strong>${c}</strong></span>`).join("")
+        : '<span class="status">Nenhum evento no período</span>';
+    }
+
+    function sevClass(severity) {
+      const s = (severity || "").toLowerCase();
+      if (s === "critical") return "sev-critical";
+      if (s === "high") return "sev-high";
+      return "sev-info";
+    }
+
+    function renderSecurityEvents(rows) {
+      document.getElementById("security-events").innerHTML = (rows || []).length
+        ? rows.map(r => `
+        <tr>
+          <td>${fmtTime(r.created_at)}</td>
+          <td><code class="event-code">${r.event}</code></td>
+          <td class="${sevClass(r.severity)}">${r.severity}</td>
+          <td><code>${r.trace_id.slice(0, 14)}…</code></td>
+          <td>${r.detail || "—"}</td>
+        </tr>
+      `).join("")
+        : '<tr><td colspan="5">Nenhum evento de segurança no período</td></tr>';
+    }
+
+    function renderEvents(rows) {
+      document.getElementById("events").innerHTML = (rows || []).map(r => `
+        <tr>
+          <td>${fmtDate(r.created_at)}</td>
+          <td><code>${fmtTimeMs(r.created_at)}</code></td>
+          <td>${r.event_type}</td>
+          <td><strong>${r.processing_ms != null ? fmtLatency(r.processing_ms) : "—"}</strong></td>
+          <td>${r.severity}</td>
+          <td><code>${r.trace_id.slice(0, 12)}…</code></td>
+          <td>${r.preview || "—"}</td>
+        </tr>
+      `).join("") || '<tr><td colspan="7">Nenhum evento registrado</td></tr>';
+    }
+
+    async function load() {
+      const tenant = document.getElementById("tenant").value.trim() || "1";
+      const err = document.getElementById("error");
+      err.hidden = true;
+      try {
+        const res = await fetch(buildLiveUrl(tenant));
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        if (data.period_label) updatePeriodTitles(data.period_label);
+        renderKpis(data);
+        renderLatency(data.latency_1h);
+        renderPipeline(data.pipeline_latency_1h);
+        renderTokenPrices(data.token_prices);
+        renderCostedMessages(data.costed_messages);
+        renderSecurityEvents(data.security_events);
+        drawChart(data.events_per_minute || []);
+        renderTypes(data.events_by_type_1h);
+        renderEvents(data.recent_events);
+        drawEventTimingChart("chart-rag-timing", lastTimingPoints(data.rag_retrieval_timings), {
+          color: "#2dd4bf",
+          emptyMsg: "Sem rag.retrieval.completed nas ultimas 15 consultas",
+        });
+        drawEventTimingChart("chart-llm-timing", lastTimingPoints(data.llm_execution_timings), {
+          color: "#3d8bfd",
+          emptyMsg: "Sem llm.execution.completed nas ultimas 15 consultas",
+        });
+        drawRagLlmComparisonChart("chart-rag-llm-compare", data.rag_llm_comparison);
+        countdown = data.refresh_seconds || 60;
+      } catch (e) {
+        err.textContent = "Falha ao carregar: " + e.message;
+        err.hidden = false;
+      }
+    }
+
+    function tickCountdown() {
+      countdown -= 1;
+      const el = document.getElementById("countdown");
+      if (countdown <= 0) {
+        countdown = 60;
+        load();
+      }
+      el.textContent = `Próxima atualização em ${countdown}s · atualização automática a cada 1 min`;
+    }
+
+    document.querySelectorAll(".pipeline-toggle button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".pipeline-toggle button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        pipelineMetric = btn.dataset.metric || "p50_ms";
+        if (lastPipeline) renderPipeline(lastPipeline);
+      });
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", () => { countdown = 60; load(); });
+    document.getElementById("tenant").addEventListener("change", () => { countdown = 60; load(); });
+    document.getElementById("preset7d").addEventListener("click", applyPreset7Days);
+    document.getElementById("dateFrom").addEventListener("change", () => { countdown = 60; load(); });
+    document.getElementById("dateTo").addEventListener("change", () => { countdown = 60; load(); });
+
+    document.querySelectorAll("#reportTabs button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#reportTabs button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeReportType = btn.dataset.report || "executive";
+        loadReportPreview();
+      });
+    });
+    document.getElementById("loadReportBtn").addEventListener("click", loadReportPreview);
+    document.getElementById("pdfExecutive").addEventListener("click", () => downloadReportPdf("executive"));
+    document.getElementById("pdfManagerial").addEventListener("click", () => downloadReportPdf("managerial"));
+    document.getElementById("pdfOperational").addEventListener("click", () => downloadReportPdf("operational"));
+
+    setDefaultDateRange();
+    initTenants().then(() => { load(); loadReportPreview(); });
+    setInterval(tickCountdown, 1000);
+  </script>
+</body>
+</html>

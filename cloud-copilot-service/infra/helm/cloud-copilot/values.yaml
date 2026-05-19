@@ -1,0 +1,53 @@
+fullnameOverride: cloud-copilot
+
+image:
+  repository: ghcr.io/example/cloud-copilot-service
+  tag: latest
+  pullPolicy: IfNotPresent
+
+replicaCount: 2
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  fsGroup: 65532
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+service:
+  type: ClusterIP
+  port: 8000
+
+ingress:
+  enabled: true
+  className: nginx
+  host: cloud-copilot.example.com
+
+config:
+  APP_ENV: production
+  LOG_LEVEL: info
+  QDRANT_URL: ""
+  KAFKA_BOOTSTRAP_SERVERS: ""
+  MINIO_ENDPOINT: ""
+  MINIO_USE_SSL: "false"
+  MINIO_BUCKET: cloud-copilot-artifacts
+
+secrets:
+  DATABASE_URL: ""
+  REDIS_URL: ""
+  QDRANT_API_KEY: ""
+  MINIO_ACCESS_KEY: ""
+  MINIO_SECRET_KEY: ""
+
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80

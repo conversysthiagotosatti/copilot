@@ -1,0 +1,76 @@
+groups:
+  - name: ai_runtime_critical
+    rules:
+      - alert: HallucinationSpike
+        expr: increase(ai_hallucination_detected_total[5m]) > 5
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Hallucination spike detected
+      - alert: PromptInjection
+        expr: increase(ai_security_events_total{event="prompt_injection_detected"}[5m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: Prompt injection detected
+      - alert: WorkflowLoop
+        expr: increase(ai_workflow_loops_detected_total[5m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: Agent workflow loop detected
+      - alert: RunawayTokenUsage
+        expr: increase(ai_llm_input_tokens_total[10m]) > 500000
+        labels:
+          severity: critical
+        annotations:
+          summary: Abnormal token usage
+
+  - name: ai_runtime_high
+    rules:
+      - alert: RagEmptyRetrieval
+        expr: increase(ai_rag_empty_retrievals_total[10m]) > 20
+        labels:
+          severity: high
+        annotations:
+          summary: High rate of empty RAG retrievals
+      - alert: LlmLatencyP99
+        expr: histogram_quantile(0.99, sum(rate(ai_llm_latency_seconds_bucket[5m])) by (le)) > 30
+        labels:
+          severity: high
+        annotations:
+          summary: LLM p99 latency above 30s
+
+  - name: conversys_copilot_slo
+    rules:
+      - alert: CopilotChatP99Critical
+        expr: histogram_quantile(0.99, sum(rate(cloud_copilot_chat_latency_seconds_bucket[5m])) by (le)) > 15
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Chat end-to-end p99 above 15s (enterprise SLO breach)
+      - alert: CopilotRagP99Critical
+        expr: histogram_quantile(0.99, sum(rate(cloud_copilot_rag_retrieval_latency_seconds_bucket[5m])) by (le)) > 2
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: RAG retrieval p99 above 2s
+      - alert: CopilotLlmP95High
+        expr: histogram_quantile(0.95, sum(rate(cloud_copilot_llm_latency_seconds_bucket[5m])) by (le)) > 8
+        for: 10m
+        labels:
+          severity: high
+        annotations:
+          summary: LLM phase p95 above 8s
+      - alert: CopilotRagCacheMissSpike
+        expr: |
+          sum(rate(cloud_copilot_cache_operations_total{layer="rag",result="miss"}[10m]))
+          / clamp_min(sum(rate(cloud_copilot_cache_operations_total{layer="rag"}[10m])), 0.001) > 0.85
+        for: 15m
+        labels:
+          severity: high
+        annotations:
+          summary: RAG cache miss rate above 85%

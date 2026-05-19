@@ -1,0 +1,54 @@
+groups:
+  - name: conversys_intent_critical
+    rules:
+      - alert: IntentPromptInjectionSpike
+        expr: sum(increase(cloud_copilot_intent_blocked_total[10m])) > 20
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Spike in intent-layer security blocks"
+          description: "Possible coordinated prompt injection — review audit logs."
+
+      - alert: IntentCriticalSecurityRisk
+        expr: sum(increase(cloud_copilot_intent_security_total{risk="critical"}[15m])) > 10
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical security intent classifications"
+          description: "Review tenant activity and WAF rules."
+
+  - name: conversys_intent_high
+    rules:
+      - alert: IntentClassificationSlow
+        expr: |
+          histogram_quantile(0.95, sum(rate(cloud_copilot_intent_classification_latency_seconds_bucket[5m])) by (le)) > 0.05
+        for: 10m
+        labels:
+          severity: high
+        annotations:
+          summary: "Intent classification P95 > 50ms"
+          description: "Intent layer should stay sub-10ms — check CPU load."
+
+      - alert: IntentRagAvoidanceLow
+        expr: |
+          sum(rate(cloud_copilot_intent_rag_avoided_total[30m]))
+          /
+          clamp_min(sum(rate(cloud_copilot_intent_distribution_total[30m])), 1)
+          < 0.05
+        for: 30m
+        labels:
+          severity: high
+        annotations:
+          summary: "RAG avoidance rate below 5%"
+          description: "Intent layer may be disabled or misconfigured."
+
+      - alert: IntentTokenSavingsStalled
+        expr: increase(cloud_copilot_intent_tokens_saved_total[1h]) < 100
+        for: 1h
+        labels:
+          severity: high
+        annotations:
+          summary: "Low token savings from intent layer"
+          description: "Verify INTENT_LAYER_ENABLED and traffic mix."

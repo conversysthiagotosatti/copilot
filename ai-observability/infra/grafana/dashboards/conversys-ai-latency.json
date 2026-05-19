@@ -1,0 +1,106 @@
+{
+  "title": "Conversys AI Latency (SLO)",
+  "uid": "conversys-ai-latency",
+  "timezone": "browser",
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "schemaVersion": 39,
+  "version": 1,
+  "tags": ["ai", "latency", "slo", "copilot"],
+  "panels": [
+    {
+      "title": "Chat E2E p50 / p95 / p99",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(cloud_copilot_chat_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p50"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_chat_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p95 (SLO 8s)"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(cloud_copilot_chat_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p99 (SLO 15s)"
+        }
+      ]
+    },
+    {
+      "title": "LLM phase p95 (cloud-copilot)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_llm_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "LLM p95"
+        }
+      ]
+    },
+    {
+      "title": "RAG retrieval p95",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_rag_retrieval_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "RAG p95 (SLO 1s)"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(cloud_copilot_rag_retrieval_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "RAG p99 (SLO 2s)"
+        }
+      ]
+    },
+    {
+      "title": "RAG cache hit rate",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum(rate(cloud_copilot_cache_operations_total{layer=\"rag\",result=\"hit\"}[5m])) / clamp_min(sum(rate(cloud_copilot_cache_operations_total{layer=\"rag\"}[5m])), 0.001)"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percentunit" } }
+    },
+    {
+      "title": "Chat outcomes (rate)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum(rate(cloud_copilot_chat_requests_total[5m])) by (outcome)",
+          "legendFormat": "{{outcome}}"
+        }
+      ]
+    },
+    {
+      "title": "Observability LLM p99 (telemetry)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(ai_llm_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "ai-observability p99"
+        }
+      ]
+    },
+    {
+      "title": "Observability RAG p95",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(ai_rag_query_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "RAG p95"
+        }
+      ]
+    }
+  ]
+}

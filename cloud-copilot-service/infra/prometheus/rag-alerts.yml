@@ -1,0 +1,118 @@
+groups:
+  - name: conversys_rag_critical
+    rules:
+      - alert: RAGRetrievalSlowCritical
+        expr: histogram_quantile(0.95, sum(rate(cloud_copilot_rag_pipeline_latency_seconds_bucket[5m])) by (le)) > 2
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "RAG pipeline P95 > 2s"
+          description: "Retrieval latency exceeds enterprise SLO (target P95 < 1s)."
+
+      - alert: RAGEmptyRetrievalSpike
+        expr: sum(increase(cloud_copilot_rag_empty_retrievals_total[15m])) > 50
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Spike in empty RAG retrievals"
+          description: "Many queries returned zero chunks — check Qdrant, filters, or ingest."
+
+  - name: conversys_rag_high
+    rules:
+      - alert: RAGCacheDegraded
+        expr: |
+          sum(rate(cloud_copilot_cache_operations_total{layer="rag",result="hit"}[10m]))
+          /
+          clamp_min(sum(rate(cloud_copilot_cache_operations_total{layer="rag"}[10m])), 1)
+          < 0.1
+        for: 15m
+        labels:
+          severity: high
+        annotations:
+          summary: "RAG cache hit rate below 10%"
+          description: "Check Redis connectivity or TTL settings."
+
+      - alert: RetrievalCacheHitRateLow
+        expr: |
+          sum(rate(cloud_copilot_retrieval_cache_operations_total{result="hit"}[15m]))
+          /
+          clamp_min(sum(rate(cloud_copilot_retrieval_cache_operations_total[15m])), 1)
+          < 0.7
+        for: 20m
+        labels:
+          severity: high
+        annotations:
+          summary: "Retrieval cache hit ratio below 70%"
+          description: "Enable warming, check semantic thresholds, or verify Redis."
+
+      - alert: ContextCompressionLow
+        expr: |
+          histogram_quantile(0.5, sum(rate(cloud_copilot_context_compression_ratio_bucket[30m])) by (le)) < 0.3
+        for: 30m
+        labels:
+          severity: high
+        annotations:
+          summary: "Context compression below 30% median"
+          description: "Check RAG_ENTERPRISE_COMPRESSION_ENABLED and chunk sizes."
+
+      - alert: RetrievalCacheMissSpike
+        expr: sum(rate(cloud_copilot_retrieval_cache_operations_total{result="miss"}[5m])) > 10
+        for: 10m
+        labels:
+          severity: high
+        annotations:
+          summary: "Excessive retrieval cache misses"
+          description: "Qdrant load may be elevated — review cache keys and warming."
+
+  - name: conversys_rag_cache_critical
+    rules:
+      - alert: RedisCacheUnavailable
+        expr: |
+          sum(rate(cloud_copilot_redis_cache_latency_seconds_count[5m])) == 0
+          and sum(rate(cloud_copilot_retrieval_cache_operations_total[5m])) > 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Redis cache appears unavailable"
+          description: "Retrieval cache falling back to memory only or failing."
+
+      - alert: RAGRetrievalLatencyCritical
+        expr: |
+          histogram_quantile(0.95, sum(rate(cloud_copilot_rag_retrieval_latency_seconds_bucket[5m])) by (le)) > 2
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Chat RAG retrieval P95 > 2s"
+          description: "Target P95 < 1s with retrieval cache enabled."
+
+      - alert: RAGRerankSlow
+        expr: histogram_quantile(0.95, sum(rate(cloud_copilot_rag_rerank_latency_seconds_bucket[5m])) by (le)) > 0.5
+        for: 10m
+        labels:
+          severity: high
+        annotations:
+          summary: "Hybrid rerank P95 > 500ms"
+
+      - alert: PromptOverflowSpike
+        expr: sum(increase(cloud_copilot_prompt_overflow_events_total[10m])) > 5
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prompt token budget overflow"
+          description: "Context explosion — review RAG_TOKEN_BUDGET and compression."
+
+      - alert: ContextExplosion
+        expr: |
+          histogram_quantile(0.95, sum(rate(cloud_copilot_prompt_token_reduction_ratio_bucket[10m])) by (le)) < 0.1
+          and sum(rate(cloud_copilot_chat_requests_total{outcome="success"}[10m])) > 0.1
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Minimal prompt reduction — context may be oversized"
+          description: "Enable compression and prompt minimization."
