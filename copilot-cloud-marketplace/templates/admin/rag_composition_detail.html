@@ -1,0 +1,96 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<h1>{{ title }}</h1>
+<p>
+  <a href="{{ list_url }}?session_id={{ message.session_id }}">← Lista</a>
+  · <a href="{{ change_url }}">Editar mensagem</a>
+  · Sessao <a href="{% url 'admin:cloud_marketplace_copilot_copilotsession_change' message.session_id %}">#{{ message.session_id }}</a>
+</p>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1rem; margin: 1rem 0;">
+  <div style="padding: 0.75rem; background: #f0f4f8; border-radius: 6px;">
+    <div style="font-size: 11px; text-transform: uppercase; color: #666;">Modelo</div>
+    <div><code>{{ message.llm_model|default:"—" }}</code></div>
+  </div>
+  <div style="padding: 0.75rem; background: #f0f4f8; border-radius: 6px;">
+    <div style="font-size: 11px; text-transform: uppercase; color: #666;">Consulta</div>
+    <div>{{ message.consulted_at|default:"—" }}</div>
+  </div>
+  <div style="padding: 0.75rem; background: #f0f4f8; border-radius: 6px;">
+    <div style="font-size: 11px; text-transform: uppercase; color: #666;">Prompt LLM</div>
+    <div>{{ view.llm_context_chars }} chars</div>
+  </div>
+  <div style="padding: 0.75rem; background: #f0f4f8; border-radius: 6px;">
+    <div style="font-size: 11px; text-transform: uppercase; color: #666;">RAG detectado</div>
+    <div>{% if view.has_rag %}Sim{% else %}Nao{% endif %}</div>
+  </div>
+</div>
+
+{% with snap=view.snapshot %}
+{% if snap %}
+<h2>Snapshot do pipeline</h2>
+<table style="margin-bottom: 1rem;">
+  <tr><th style="text-align:left;padding:4px 12px 4px 0;">Uso RAG</th><td>{{ snap.use_rag }}</td></tr>
+  <tr><th style="text-align:left;padding:4px 12px 4px 0;">Contexto RAG</th><td>{{ snap.rag_context_chars }} chars</td></tr>
+  <tr><th style="text-align:left;padding:4px 12px 4px 0;">Citacoes</th><td>{% for c in snap.citations %}<code>{{ c }}</code>{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td></tr>
+  <tr><th style="text-align:left;padding:4px 12px 4px 0;">Latencia</th><td>RAG: {{ snap.latency_ms.rag|default:"—" }} ms · LLM: {{ snap.latency_ms.llm|default:"—" }} ms</td></tr>
+  <tr><th style="text-align:left;padding:4px 12px 4px 0;">Regeneracoes</th><td>{{ snap.regeneration_attempts|default:0 }}</td></tr>
+  {% if snap.gated_reason %}<tr><th style="text-align:left;padding:4px 12px 4px 0;">Gate</th><td><strong style="color:#ba2121">{{ snap.gated_reason }}</strong></td></tr>{% endif %}
+</table>
+{% if snap.compression %}
+<h3>Compressao / budget</h3>
+<pre style="background:#f8f8f8;padding:0.75rem;overflow:auto;font-size:12px;">{{ compression_json }}</pre>
+{% endif %}
+{% if snap.rag_context_preview %}
+<h3>Texto enviado em RAG_CONTEXT</h3>
+<pre style="white-space:pre-wrap;max-height:320px;overflow:auto;background:#fff;border:1px solid #ddd;padding:0.75rem;font-size:12px;">{{ snap.rag_context_preview }}</pre>
+{% endif %}
+{% if snap.chunks %}
+<h3>Chunks recuperados ({{ snap.chunks|length }})</h3>
+<table style="width:100%;">
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Score</th>
+      <th>ID</th>
+      <th>Documento</th>
+      <th>Conteudo</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for ch in snap.chunks %}
+    <tr>
+      <td>{{ ch.index }}</td>
+      <td>{{ ch.score }}</td>
+      <td><code>{{ ch.id }}</code></td>
+      <td><code>{{ ch.metadata.document_id|default:"—" }}</code></td>
+      <td><pre style="white-space:pre-wrap;max-height:180px;overflow:auto;margin:0;font-size:11px;">{{ ch.text_preview }}</pre></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if snap.judge %}
+<h3>Judge Layer</h3>
+<pre style="background:#f8f8f8;padding:0.75rem;overflow:auto;max-height:400px;font-size:11px;">{{ judge_json }}</pre>
+{% endif %}
+{% else %}
+<p class="help">Sem snapshot estruturado (mensagem antiga). Camadas inferidas do <code>llm_context</code> abaixo.</p>
+{% endif %}
+{% endwith %}
+
+{% if view.layers %}
+<h2>Camadas do prompt composto</h2>
+{% for layer in view.layers %}
+<details style="margin-bottom:0.5rem;border:1px solid #ddd;border-radius:4px;padding:0.5rem;">
+  <summary><strong>{{ layer.label }}</strong> ({{ layer.chars }} chars)</summary>
+  <pre style="white-space:pre-wrap;max-height:280px;overflow:auto;font-size:12px;margin:0.5rem 0 0;">{{ layer.preview }}</pre>
+</details>
+{% endfor %}
+{% endif %}
+
+<h2>Resposta do assistente</h2>
+<pre style="white-space:pre-wrap;background:#fff;border:1px solid #ddd;padding:0.75rem;font-size:13px;">{{ message.content }}</pre>
+{% endblock %}

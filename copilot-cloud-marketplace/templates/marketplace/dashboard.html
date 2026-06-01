@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard — Conversys Marketplace</title>
+  <style>
+    :root {
+      --navy: #0f2744;
+      --navy-light: #1a3d5c;
+      --accent: #3d8bfd;
+      --bg: #f0f2f5;
+      --card: #fff;
+      --text: #1a2433;
+      --muted: #6b7c93;
+      --ok: #16a34a;
+      --warn: #f59e0b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+    aside {
+      width: 240px; background: var(--navy); color: #e8eef7; padding: 1.25rem 0; flex-shrink: 0;
+    }
+    aside .brand { padding: 0 1.25rem 1rem; font-size: 0.7rem; letter-spacing: 0.12em; opacity: 0.7; }
+    aside nav a {
+      display: block; padding: 0.65rem 1.25rem; color: #b8c9de; text-decoration: none; font-size: 0.9rem;
+    }
+    aside nav a:hover { background: var(--navy-light); color: #fff; }
+    aside nav a.active { background: var(--accent); color: #fff; font-weight: 600; }
+    main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    header {
+      background: var(--card); border-bottom: 1px solid var(--border); padding: 0.75rem 1.5rem;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 1rem;
+    }
+    header h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+    .controls { margin-left: auto; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+    select, input, button {
+      padding: 0.45rem 0.75rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.85rem;
+    }
+    button.primary { background: var(--accent); color: #fff; border: none; cursor: pointer; }
+    button.secondary { background: var(--card); cursor: pointer; }
+    button.pdf { background: #1a3d2e; color: #95d5b2; border: 1px solid #2d6a4f; cursor: pointer; }
+    .content { padding: 1.25rem 1.5rem 2rem; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 1rem; }
+    .tabs button {
+      background: var(--card); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+    }
+    .tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+    .kpi {
+      background: var(--card); border-radius: 12px; padding: 1rem; border: 1px solid var(--border);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .kpi label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .val { font-size: 1.45rem; font-weight: 700; margin-top: 0.25rem; color: var(--navy); }
+    .card {
+      background: var(--card); border-radius: 12px; padding: 1rem 1.1rem; border: 1px solid var(--border);
+      margin-bottom: 1rem;
+    }
+    .card h2 { margin: 0 0 0.75rem; font-size: 0.95rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 500; }
+    .summary { color: var(--muted); line-height: 1.5; margin-bottom: 0.75rem; }
+    .badge { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 999px; font-size: 0.72rem; background: #dcfce7; color: var(--ok); }
+    .warn-box { background: #fffbeb; border: 1px solid #fde68a; padding: 0.75rem; border-radius: 8px; font-size: 0.85rem; margin-bottom: 1rem; }
+    ul.recs { color: var(--warn); margin: 0.5rem 0 0; padding-left: 1.2rem; }
+    .bar-row { display: flex; align-items: center; gap: 0.5rem; margin: 0.35rem 0; font-size: 0.82rem; }
+    .bar { height: 8px; background: var(--accent); border-radius: 4px; min-width: 4px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">MARKETPLACE</div>
+    <nav>
+      <a href="#">Catálogo</a>
+      <a href="#">Créditos e cesta</a>
+      <a href="/marketplace/dashboard/" class="active">Dashboard FinOps</a>
+      <a href="/copilot/llm-config/">Configuração LLM</a>
+      <a href="/copilot/rag-json/">Integração JSON → RAG</a>
+      <a href="/playground/">Copilot playground</a>
+      <a href="/admin/">Admin</a>
+    </nav>
+  </aside>
+  <main>
+    <header>
+      <h1>CONVERSYS CLOUD — Dashboard Marketplace</h1>
+      <div class="controls">
+        <form method="get" id="filterForm" style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+          <label>Cliente
+            <select name="cliente_id" onchange="this.form.submit()">
+              {% for c in clientes %}
+              <option value="{{ c.id }}" {% if c.id == selected_cliente_id %}selected{% endif %}>{{ c.nome }}</option>
+              {% empty %}
+              <option value="{{ selected_cliente_id }}">Cliente {{ selected_cliente_id }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>Período
+            <select name="days" onchange="this.form.submit()">
+              <option value="7" {% if days == 7 %}selected{% endif %}>7 dias</option>
+              <option value="30" {% if days == 30 %}selected{% endif %}>30 dias</option>
+              <option value="90" {% if days == 90 %}selected{% endif %}>90 dias</option>
+            </select>
+          </label>
+          <button type="submit" class="primary">Atualizar</button>
+        </form>
+      </div>
+    </header>
+    <div class="content">
+      {% if not dashboard.conversys_apps_configured %}
+      <div class="warn-box">
+        Banco monólito (conversys_apps) não configurado. FinOps e produtos contratados podem estar incompletos.
+        Configure <code>CONVERSYS_APPS_DATABASE_URL</code> no .env.
+      </div>
+      {% endif %}
+      <p class="summary">
+        <strong>{{ dashboard.cliente_nome }}</strong> — {{ dashboard.period_label }}
+        <span class="badge">Atualizado</span>
+      </p>
+
+      <div class="kpis">
+        <div class="kpi"><label>Crédito disponível</label><div class="val">{{ dashboard.finops.credito_disponivel|floatformat:2 }}</div></div>
+        <div class="kpi"><label>Produtos ativos</label><div class="val">{{ dashboard.produtos_contratados.ativos }}</div></div>
+        <div class="kpi"><label>Custo cloud (faturas)</label><div class="val">{{ dashboard.finops.cloud_faturas_total|floatformat:2 }}</div></div>
+        <div class="kpi"><label>LLM (USD)</label><div class="val">{{ dashboard.finops.llm_custo_usd|floatformat:4 }}</div></div>
+        <div class="kpi"><label>Health score</label><div class="val">{% widthratio dashboard.reports.executive.kpis.health_score 1 100 %}%</div></div>
+      </div>
+
+      <div class="tabs" id="tabs">
+        <button type="button" class="active" data-tab="finops">FinOps</button>
+        <button type="button" data-tab="produtos">Produtos contratados</button>
+        <button type="button" data-tab="executive">Executivo</button>
+        <button type="button" data-tab="managerial">Gerencial</button>
+        <button type="button" data-tab="operational">Operacional</button>
+      </div>
+
+      <div class="panel active" id="panel-finops">
+        <div class="card">
+          <h2>FinOps — visão consolidada</h2>
+          <p>Débitos: <strong>{{ dashboard.finops.movimentacoes_debito|floatformat:2 }}</strong> |
+             Créditos (mov.): <strong>{{ dashboard.finops.movimentacoes_credito|floatformat:2 }}</strong> |
+             VM usage: <strong>{{ dashboard.finops.cloud_vmusage_periodo|floatformat:2 }}</strong></p>
+          <h3 style="font-size:0.85rem;color:var(--muted);">Custo LLM por modelo</h3>
+          {% for m in dashboard.finops.llm_by_model %}
+          <div class="bar-row">
+            <span style="width:140px;">{{ m.model }}</span>
+            <div class="bar" style="width:{{ m.cost_usd|floatformat:0 }}px;max-width:200px;"></div>
+            <span>USD {{ m.cost_usd }}</span>
+          </div>
+          {% empty %}<p class="summary">Sem custos LLM no período.</p>{% endfor %}
+        </div>
+        <div class="card">
+          <h2>Movimentações recentes</h2>
+          <table>
+            <thead><tr><th>Tipo</th><th>Valor</th><th>Saldo após</th><th>Data</th></tr></thead>
+            <tbody>
+              {% for m in dashboard.finops.recent_movimentacoes %}
+              <tr>
+                <td>{{ m.tipo }}</td>
+                <td>{{ m.valor }}</td>
+                <td>{{ m.saldo_apos_movimento }}</td>
+                <td>{{ m.criado_em }}</td>
+              </tr>
+              {% empty %}<tr><td colspan="4">Sem movimentações</td></tr>{% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h2>Faturas cloud</h2>
+          <table>
+            <thead><tr><th>ID</th><th>Total</th><th>Data</th></tr></thead>
+            <tbody>
+              {% for inv in dashboard.finops.recent_invoices %}
+              <tr><td>{{ inv.id }}</td><td>{{ inv.total }}</td><td>{{ inv.created_at }}</td></tr>
+              {% empty %}<tr><td colspan="3">Sem faturas</td></tr>{% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-produtos">
+        <div class="card">
+          <h2>Produtos contratados (cesta ativa)</h2>
+          <p>{{ dashboard.produtos_contratados.ativos }} ativo(s) de {{ dashboard.produtos_contratados.total_itens }} item(ns) na cesta.
+             Catálogo: {{ dashboard.produtos_contratados.catalogo_ativos }} produtos.</p>
+          <h3 style="font-size:0.85rem;">Por grupo</h3>
+          {% for g in dashboard.produtos_contratados.por_grupo %}
+          <div class="bar-row">
+            <span style="width:180px;">{{ g.grupo }}</span>
+            <div class="bar" style="width:{% widthratio g.count 1 24 %}px;"></div>
+            <span>{{ g.count }} produto(s)</span>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="card">
+          <h2>Detalhe da cesta</h2>
+          <table>
+            <thead><tr><th>Produto</th><th>Grupo</th><th>Subgrupo</th><th>Vigência</th><th>Ativo</th></tr></thead>
+            <tbody>
+              {% for i in dashboard.produtos_contratados.itens %}
+              <tr>
+                <td>{{ i.produto }}</td>
+                <td>{{ i.grupo_nome }}</td>
+                <td>{{ i.subgrupo_nome }}</td>
+                <td>{{ i.vigencia_inicio }} — {{ i.vigencia_fim }}</td>
+                <td>{% if i.ativo %}Sim{% else %}Não{% endif %}</td>
+              </tr>
+              {% empty %}<tr><td colspan="5">Nenhum item na cesta</td></tr>{% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-executive">
+        <div class="card">
+          <h2>{{ dashboard.reports.executive.title }}</h2>
+          <p class="summary">{{ dashboard.reports.executive.summary }}</p>
+          <button type="button" class="pdf" onclick="openPdf('executive')">PDF Executivo</button>
+          <ul class="recs">
+            {% for r in dashboard.reports.executive.recommendations %}<li>{{ r }}</li>{% endfor %}
+          </ul>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-managerial">
+        <div class="card">
+          <h2>{{ dashboard.reports.managerial.title }}</h2>
+          <p class="summary">{{ dashboard.reports.managerial.summary }}</p>
+          <button type="button" class="pdf" onclick="openPdf('managerial')">PDF Gerencial</button>
+          <table>
+            <thead><tr><th>Grupo</th><th>Qtd</th><th>Produtos</th></tr></thead>
+            <tbody>
+              {% for g in dashboard.reports.managerial.por_grupo %}
+              <tr>
+                <td>{{ g.grupo }}</td>
+                <td>{{ g.count }}</td>
+                <td>{% for p in g.produtos %}{{ p }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-operational">
+        <div class="card">
+          <h2>{{ dashboard.reports.operational.title }}</h2>
+          <p class="summary">{{ dashboard.reports.operational.summary }}</p>
+          <button type="button" class="pdf" onclick="openPdf('operational')">PDF Operacional</button>
+        </div>
+        <div class="card">
+          <h2>Cesta (operacional)</h2>
+          <table>
+            <thead><tr><th>Produto</th><th>Grupo</th><th>Vigência fim</th></tr></thead>
+            <tbody>
+              {% for i in dashboard.reports.operational.cesta_detalhe|slice:":15" %}
+              <tr><td>{{ i.produto }}</td><td>{{ i.grupo_nome }}</td><td>{{ i.vigencia_fim }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script>
+    const cid = {{ selected_cliente_id }};
+    const days = {{ days }};
+    document.querySelectorAll("#tabs button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#tabs button").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+    function openPdf(report) {
+      window.open(`/marketplace/dashboard/print/?cliente_id=${cid}&days=${days}&report=${report}`, "_blank");
+    }
+  </script>
+</body>
+</html>

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from app.agents.loop_detector import WorkflowLoopDetector
+from app.agents.observer import AgentObserver
 from app.alerts.engine import AlertEngine
 from app.llm.observer import LlmObserver
 from app.logging.structured import get_logger
 from app.models.orm import SecurityEventORM, TelemetryEventORM
 from app.models.schemas import (
+    AgentMetricsIngest,
     LlmMetricsIngest,
     RagMetricsIngest,
     TelemetryIngestRequest,
@@ -33,6 +35,7 @@ class TelemetryIngestionService:
         self.llm = LlmObserver()
         self.rag = RagObserver()
         self.tools = ToolObserver()
+        self.agents = AgentObserver()
         self.workflows = WorkflowObserver()
         self.security = SecurityDetector()
         self.hallucination = HallucinationAnalyzer()
@@ -53,6 +56,7 @@ class TelemetryIngestionService:
             payload=req.payload,
         )
         await self._persist(env)
+        self._record_judge_metrics(req)
         self.alerts.evaluate(
             tenant_id=req.tenant_id,
             trace_id=req.trace_id,
@@ -61,6 +65,50 @@ class TelemetryIngestionService:
         )
         metrics.kafka_events.labels(topic="ingest", event_type=req.event_type.value).inc()
         return {"accepted": True, "event_type": req.event_type.value}
+
+    def _record_judge_metrics(self, req: TelemetryIngestRequest) -> None:
+        et = req.event_type.value
+        if et not in ("judge.execution.completed", "judge.execution.blocked"):
+            return
+        p = req.payload or {}
+        outcome = "blocked" if et == "judge.execution.blocked" or p.get("blocked") else "approved"
+        if p.get("escalated") and outcome != "blocked":
+            outcome = "escalated"
+        metrics.judge_executions.labels(tenant_id=req.tenant_id, outcome=outcome).inc()
+        lat_ms = p.get("latency_ms")
+        if lat_ms is not None:
+            try:
+                metrics.judge_latency.labels(tenant_id=req.tenant_id).observe(
+                    max(float(lat_ms), 1) / 1000.0
+                )
+            except (TypeError, ValueError):
+                pass
+        hr = p.get("hallucination_risk")
+        if hr is not None:
+            try:
+                metrics.judge_hallucination_risk.labels(tenant_id=req.tenant_id).observe(
+                    float(hr)
+                )
+            except (TypeError, ValueError):
+                pass
+        gs = p.get("groundedness_score")
+        if gs is not None:
+            try:
+                metrics.judge_groundedness.labels(tenant_id=req.tenant_id).observe(float(gs))
+            except (TypeError, ValueError):
+                pass
+        if p.get("tenant_violation"):
+            metrics.security_events.labels(
+                tenant_id=req.tenant_id,
+                severity="critical",
+                event="judge_tenant_violation",
+            ).inc()
+        for threat in (p.get("security_threats") or [])[:3]:
+            metrics.security_events.labels(
+                tenant_id=req.tenant_id,
+                severity="high",
+                event=str(threat)[:48],
+            ).inc()
 
     async def ingest_llm(self, body: LlmMetricsIngest) -> dict:
         assert_tenant_access(body.tenant_id)
@@ -156,6 +204,29 @@ class TelemetryIngestionService:
         )
         await self._persist(env)
         return {"accepted": True}
+
+    async def ingest_agent(self, body: AgentMetricsIngest) -> dict:
+        assert_tenant_access(body.tenant_id)
+        env = self.agents.record_execution(
+            tenant_id=body.tenant_id,
+            trace_id=body.trace_id,
+            agent=body.agent,
+            action=body.action,
+            latency_ms=body.latency_ms,
+            success=body.success,
+            service=body.service,
+            workflow_id=body.workflow_id,
+            session_id=body.session_id,
+            user_id=body.user_id,
+            outcome=body.outcome,
+            amount=body.amount,
+            cliente_id=body.cliente_id,
+            reply_preview=body.reply_preview,
+            error=body.error,
+            metadata=body.metadata,
+        )
+        await self._persist(env)
+        return {"accepted": True, "agent": body.agent, "action": body.action}
 
     async def ingest_workflow(self, body: WorkflowMetricsIngest) -> dict:
         assert_tenant_access(body.tenant_id)

@@ -7,8 +7,20 @@ from django.views import View
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import TemplateView
 
-from cloud_marketplace_copilot.serializers import ChatRequestSerializer, ContextRequestSerializer
+from cloud_marketplace_copilot.serializers import (
+    CestaAddSerializer,
+    ChatRequestSerializer,
+    ContextRequestSerializer,
+    CreditCancelSerializer,
+    CreditConfirmSerializer,
+)
+from cloud_marketplace_copilot.services.marketplace_cesta_acquire import (
+    CestaOperationError,
+    add_product_to_cesta,
+    cesta_add_api_payload,
+)
 from cloud_marketplace_copilot.services import CloudMarketplaceChatService, ConversysApiClient
+from cloud_marketplace_copilot.services.credit_interact import run_credit_cancel, run_credit_confirm
 from cloud_marketplace_copilot.services.copilot_context_texts import merge_copilot_contexto_textos_into_context
 from cloud_marketplace_copilot.services.conversys_monolith_context import merge_conversys_monolith_into_context
 from cloud_marketplace_copilot.services.local_context import build_local_context_snapshot
@@ -92,3 +104,87 @@ class PlaygroundContextView(View):
             snapshot = merge_conversys_monolith_into_context(snapshot, cliente_id, module)
             snapshot = merge_copilot_contexto_textos_into_context(snapshot, cliente_id, module)
         return JsonResponse(snapshot)
+
+
+class PlaygroundCreditConfirmView(View):
+    """Confirma crédito pendente no playground (CSRF, sem JWT)."""
+
+    def post(self, request):
+        blocked = _playground_disabled()
+        if blocked:
+            return blocked
+        try:
+            data = json.loads(request.body or "{}")
+        except json.JSONDecodeError:
+            return JsonResponse({"detail": "JSON invalido."}, status=400)
+
+        ser = CreditConfirmSerializer(data=data)
+        if not ser.is_valid():
+            return JsonResponse(ser.errors, status=400)
+
+        vd = ser.validated_data
+        result = run_credit_confirm(
+            cliente_id=vd["cliente_id"],
+            amount=float(vd["amount"]),
+            user=None,
+            bearer_token=None,
+            session_id=vd.get("session_id"),
+            external_session_id=vd.get("external_session_id"),
+            confirm_token=vd.get("confirm_token"),
+            persist_messages=True,
+        )
+        return JsonResponse(result)
+
+
+class PlaygroundCreditCancelView(View):
+    def post(self, request):
+        blocked = _playground_disabled()
+        if blocked:
+            return blocked
+        try:
+            data = json.loads(request.body or "{}")
+        except json.JSONDecodeError:
+            return JsonResponse({"detail": "JSON invalido."}, status=400)
+
+        ser = CreditCancelSerializer(data=data)
+        if not ser.is_valid():
+            return JsonResponse(ser.errors, status=400)
+
+        vd = ser.validated_data
+        result = run_credit_cancel(
+            cliente_id=vd["cliente_id"],
+            session_id=vd.get("session_id"),
+            external_session_id=vd.get("external_session_id"),
+            persist_messages=True,
+        )
+        return JsonResponse(result)
+
+
+class PlaygroundCestaAddView(View):
+    """Adiciona produto à cesta (playground Django, CSRF)."""
+
+    def post(self, request):
+        blocked = _playground_disabled()
+        if blocked:
+            return blocked
+        try:
+            data = json.loads(request.body or "{}")
+        except json.JSONDecodeError:
+            return JsonResponse({"detail": "JSON invalido."}, status=400)
+
+        ser = CestaAddSerializer(data=data)
+        if not ser.is_valid():
+            return JsonResponse(ser.errors, status=400)
+
+        vd = ser.validated_data
+        try:
+            result = add_product_to_cesta(
+                cliente_id=vd["cliente_id"],
+                catalogo_produto_id=vd["catalogo_produto_id"],
+            )
+        except CestaOperationError as e:
+            return JsonResponse(
+                {"error": e.code, "detail": e.detail},
+                status=400,
+            )
+        return JsonResponse(cesta_add_api_payload(result))

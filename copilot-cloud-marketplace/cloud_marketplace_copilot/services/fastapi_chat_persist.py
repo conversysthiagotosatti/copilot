@@ -51,6 +51,7 @@ def persist_fastapi_chat_turn(
     metadata: dict[str, Any] | None = None,
     llm_context: str | None = None,
     user_images: list[dict] | None = None,
+    rag_composition: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     prompt_tokens, completion_tokens, total_tokens = normalize_llm_usage(
         prompt_tokens, completion_tokens, total_tokens
@@ -116,6 +117,8 @@ def persist_fastapi_chat_turn(
         asst_meta["pricing"] = price_snap.to_metadata()
         if cost_usd is not None:
             asst_meta["pricing"]["estimated_cost_usd"] = str(cost_usd)
+    if rag_composition:
+        asst_meta["rag_composition"] = rag_composition
     asst_meta["consulted_at"] = consulted_at.isoformat()
 
     CopilotMessage.objects.create(

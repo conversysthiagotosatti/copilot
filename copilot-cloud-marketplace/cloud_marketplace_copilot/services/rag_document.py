@@ -97,15 +97,18 @@ def process_rag_document(doc: CopilotRagDocument, *, force: bool = False) -> Cop
     if strategy == "auto":
         strategy = ""
 
+    document_type = "system_json" if doc.source_type == CopilotRagDocument.SourceType.SYSTEM_JSON else "knowledge_base"
     data = {
         "tenant_id": tenant_id,
         "document_id": doc_id,
         "title": doc.titulo,
         "collection": doc.resolved_collection(),
         "module": doc.modulo,
-        "document_type": "knowledge_base",
+        "document_type": document_type,
         "openai_api_key": api_key,
     }
+    if doc.cliente_id is not None:
+        data["cliente_id"] = str(doc.cliente_id)
     if strategy:
         data["chunk_strategy"] = strategy
 

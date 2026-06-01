@@ -26,6 +26,20 @@ groups:
           severity: critical
         annotations:
           summary: Abnormal token usage
+      - alert: JudgeCrossTenantBlock
+        expr: increase(cloud_copilot_judge_executions_total{outcome="blocked"}[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Judge layer blocked responses (review tenant/security)
+      - alert: JudgeHallucinationSpike
+        expr: avg(rate(cloud_copilot_judge_hallucination_risk_sum[5m]) / rate(cloud_copilot_judge_hallucination_risk_count[5m])) > 0.35
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Elevated hallucination risk from Judge Layer
 
   - name: ai_runtime_high
     rules:
@@ -41,6 +55,20 @@ groups:
           severity: high
         annotations:
           summary: LLM p99 latency above 30s
+      - alert: JudgeLatencyP99High
+        expr: histogram_quantile(0.99, sum(rate(cloud_copilot_judge_latency_seconds_bucket[5m])) by (le)) > 2
+        for: 10m
+        labels:
+          severity: high
+        annotations:
+          summary: Judge layer p99 latency above 2s
+      - alert: JudgeTokenExplosion
+        expr: increase(cloud_copilot_judge_executions_total{outcome="blocked"}[10m]) > 10
+        for: 5m
+        labels:
+          severity: high
+        annotations:
+          summary: Sustained judge blocks — possible token explosion or policy breach
 
   - name: conversys_copilot_slo
     rules:

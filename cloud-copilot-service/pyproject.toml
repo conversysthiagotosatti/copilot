@@ -32,6 +32,7 @@ dependencies = [
     "aiokafka>=0.11.0",
     "structlog>=24.4.0",
     "tenacity>=9.0.0",
+    "celery>=5.4.0",
     "python-multipart>=0.0.12",
     "pypdf>=5.0.0",
     "python-docx>=1.1.0",

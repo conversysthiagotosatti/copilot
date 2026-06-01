@@ -1,0 +1,47 @@
+{
+  "title": "Conversys AI Judge Governance",
+  "uid": "conversys-ai-judge",
+  "tags": ["ai-runtime", "judge", "governance"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Judge approvals/min",
+      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0},
+      "targets": [{"expr": "sum(rate(cloud_copilot_judge_executions_total{outcome=\"approved\"}[5m]))", "legendFormat": "approved"}]
+    },
+    {
+      "type": "stat",
+      "title": "Judge blocks/min",
+      "gridPos": {"h": 4, "w": 6, "x": 6, "y": 0},
+      "targets": [{"expr": "sum(rate(cloud_copilot_judge_executions_total{outcome=\"blocked\"}[5m]))", "legendFormat": "blocked"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Judge latency P95",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4},
+      "targets": [{"expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_judge_latency_seconds_bucket[5m])) by (le))", "legendFormat": "p95"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Hallucination risk (avg)",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4},
+      "targets": [{"expr": "avg(rate(cloud_copilot_judge_hallucination_risk_sum[5m]) / rate(cloud_copilot_judge_hallucination_risk_count[5m]))", "legendFormat": "risk"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Groundedness score",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 12},
+      "targets": [{"expr": "avg(rate(cloud_copilot_judge_groundedness_score_sum[5m]) / rate(cloud_copilot_judge_groundedness_score_count[5m]))", "legendFormat": "groundedness"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Security events (8030)",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 12},
+      "targets": [{"expr": "sum(rate(ai_security_events_total[5m])) by (event)", "legendFormat": "{{event}}"}]
+    }
+  ]
+}

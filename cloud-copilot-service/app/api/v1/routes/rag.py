@@ -13,11 +13,14 @@ from app.rag.document_extraction import (
     recommended_chunk_strategy,
     resolve_extension,
 )
+from app.rag.governance.ingest_guard import IngestGovernanceError
 from app.rag.retriever import RagRetriever
+from app.rag.json_ingest import build_system_json_rag_text
 from app.schemas.rag import (
     RAGChunk,
     RAGExploreRequest,
     RAGExploreResponse,
+    RAGIngestJsonRequest,
     RAGIngestRequest,
     RAGPurgeRequest,
     RAGQueryRequest,
@@ -186,6 +189,8 @@ async def rag_ingest(
             openai_api_key=body.openai_api_key,
         )
         return result
+    except IngestGovernanceError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ValueError as exc:
         logger.warning("rag_ingest_config", error=str(exc))
         if body.chunk_strategy == "fixed":
@@ -237,6 +242,71 @@ async def rag_ingest(
         raise HTTPException(status_code=503, detail=f"Falha ao ingerir no RAG: {detail}") from exc
 
 
+@router.post("/ingest/json", response_model=dict)
+async def rag_ingest_json(
+    body: RAGIngestJsonRequest,
+    request: Request,
+    _auth: TenantContext = Depends(require_permissions(Permission.rag_write)),
+) -> dict:
+    """Recebe JSON de registro do sistema (cliente_id + module obrigatorios) e indexa no RAG."""
+    require_matching_tenant(request, body.tenant_id)
+    title = (body.titulo or "").strip() or (
+        f"Registro {body.record_id}" if body.record_id else "Registro do sistema"
+    )
+    full_text = build_system_json_rag_text(
+        body.payload,
+        titulo=title[:255],
+        cliente_id=body.cliente_id,
+        module=body.module.strip().lower(),
+        record_id=(body.record_id or "").strip(),
+    )
+    metadata = {
+        **body.metadata,
+        "source": "system_json",
+        "cliente_id": body.cliente_id,
+        "module": body.module.strip().lower(),
+        "document_type": "system_json",
+        "title": title[:255],
+    }
+    if body.record_id:
+        metadata["source_record_id"] = body.record_id.strip()
+    ingest_body = RAGIngestRequest(
+        tenant_id=body.tenant_id,
+        document_id=body.document_id,
+        text=full_text,
+        metadata=metadata,
+        collection=body.collection or "enterprise_docs",
+        openai_api_key=body.openai_api_key,
+        chunk_strategy=body.chunk_strategy,
+        max_chunk_chars=body.max_chunk_chars,
+        chunk_overlap=body.chunk_overlap,
+    )
+    try:
+        result = await _retriever.ingest(
+            ingest_body.tenant_id,
+            ingest_body.document_id,
+            ingest_body.text,
+            metadata=ingest_body.metadata,
+            collection=ingest_body.collection or "enterprise_docs",
+            chunk_strategy=ingest_body.chunk_strategy,
+            max_chunk_chars=ingest_body.max_chunk_chars,
+            chunk_overlap=ingest_body.chunk_overlap,
+            openai_api_key=ingest_body.openai_api_key,
+        )
+        result["source"] = "system_json"
+        result["cliente_id"] = body.cliente_id
+        result["module"] = body.module
+        result["record_id"] = body.record_id
+        return result
+    except IngestGovernanceError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("rag_ingest_json_failed", document_id=body.document_id)
+        raise HTTPException(status_code=503, detail=f"Falha ao ingerir JSON: {exc}") from exc
+
+
 @router.post("/ingest/file", response_model=dict)
 async def rag_ingest_file(
     request: Request,
@@ -251,6 +321,7 @@ async def rag_ingest_file(
     openai_api_key: str | None = Form(None),
     module: str | None = Form(None),
     document_type: str | None = Form(None),
+    cliente_id: int | None = Form(None),
     _auth: TenantContext = Depends(require_permissions(Permission.rag_write)),
 ) -> dict:
     """Ingest office/PDF documents: extract text, chunk semantically, index in Qdrant."""
@@ -294,6 +365,8 @@ async def rag_ingest_file(
         metadata["module"] = module
     if document_type:
         metadata["document_type"] = document_type
+    if cliente_id is not None and cliente_id > 0:
+        metadata["cliente_id"] = cliente_id
 
     body = RAGIngestRequest(
         tenant_id=tenant_id,
@@ -322,6 +395,8 @@ async def rag_ingest_file(
         result["source_filename"] = filename
         result["chunk_strategy_applied"] = strategy
         return result
+    except IngestGovernanceError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:

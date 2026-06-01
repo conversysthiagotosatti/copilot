@@ -127,7 +127,9 @@ async def _validate_one(
     api_key: str | None,
     settings: Settings,
 ) -> ChatImageValidation:
-    model = settings.chat_image_vision_model
+    from app.llm.copilot_llm_config import get_resolved_vision_llm
+
+    model = get_resolved_vision_llm(settings)
     prompt = _VALIDATION_PROMPT.format(user_text=(user_text or "")[:2000])
     try:
         completion = await litellm.acompletion(

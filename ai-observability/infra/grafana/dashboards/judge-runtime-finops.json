@@ -1,0 +1,25 @@
+{
+  "title": "Judge Runtime & FinOps",
+  "uid": "judge-runtime-finops",
+  "tags": ["judge", "finops"],
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Judge latency P50/P95/P99",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [
+        {"expr": "histogram_quantile(0.50, sum(rate(cloud_copilot_judge_latency_seconds_bucket[5m])) by (le))", "legendFormat": "p50"},
+        {"expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_judge_latency_seconds_bucket[5m])) by (le))", "legendFormat": "p95"},
+        {"expr": "histogram_quantile(0.99, sum(rate(cloud_copilot_judge_latency_seconds_bucket[5m])) by (le))", "legendFormat": "p99"}
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Judge executions/min",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [{"expr": "sum(rate(cloud_copilot_judge_executions_total[5m]))"}]
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "title": "Controlled Enterprise Reasoning RAG",
+  "uid": "controlled-enterprise-reasoning",
+  "tags": ["controlled-reasoning", "governance", "judge", "architecture"],
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "1. Architecture Reasoning Usage",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [{"expr": "rate(cloud_copilot_controlled_architecture_reasoning_usage_total[5m])"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "2. Partial Grounding",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [{"expr": "sum by (type) (rate(cloud_copilot_controlled_partial_grounding_total[5m]))"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "3. Confidence Levels",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [{"expr": "sum by (confidence) (rate(cloud_copilot_controlled_confidence_distribution_total[5m]))"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "4. Governance Type",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [{"expr": "sum by (type) (rate(cloud_copilot_controlled_governance_type_total[5m]))"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "5. Reasoning Acceptance",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+      "targets": [{"expr": "sum by (type) (rate(cloud_copilot_controlled_reasoning_acceptance_total[5m]))"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "6. Strict vs Hybrid Blocking",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+      "targets": [
+        {"expr": "sum by (type) (rate(cloud_copilot_controlled_strict_blocks_total[5m]))", "legendFormat": "strict {{type}}"},
+        {"expr": "sum by (type) (rate(cloud_copilot_controlled_hybrid_blocks_total[5m]))", "legendFormat": "hybrid {{type}}"}
+      ]
+    }
+  ]
+}

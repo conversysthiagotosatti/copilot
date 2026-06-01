@@ -1,0 +1,60 @@
+groups:
+  - name: conversys_rag_governance_critical
+    rules:
+      - alert: RAGGeneratedContentRatioHigh
+        expr: |
+          histogram_quantile(0.95, sum(rate(cloud_copilot_rag_governance_generated_content_ratio_bucket[10m])) by (le)) > 0.05
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Generated content in RAG retrieval > 5%"
+          description: "Self-referencing or AI outputs may be polluting grounding context."
+
+      - alert: RAGGroundednessLow
+        expr: |
+          avg(rate(cloud_copilot_judge_groundedness_score_sum[10m]) / clamp_min(rate(cloud_copilot_judge_groundedness_score_count[10m]), 0.001)) < 0.5
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Judge groundedness below 50%"
+          description: "Enable grounding-only mode and re-ingest official docs."
+
+      - alert: RAGHallucinationRiskHigh
+        expr: |
+          avg(rate(cloud_copilot_judge_hallucination_risk_sum[10m]) / clamp_min(rate(cloud_copilot_judge_hallucination_risk_count[10m]), 0.001)) > 0.3
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Hallucination risk above 30%"
+
+  - name: conversys_rag_governance_high
+    rules:
+      - alert: RAGRetrievalQualityLow
+        expr: |
+          histogram_quantile(0.5, sum(rate(cloud_copilot_rag_governance_retrieval_quality_bucket[15m])) by (le)) < 0.5
+        for: 20m
+        labels:
+          severity: high
+        annotations:
+          summary: "Governed retrieval quality below 50%"
+
+      - alert: RAGGroundingCapableRatioLow
+        expr: |
+          histogram_quantile(0.5, sum(rate(cloud_copilot_rag_governance_grounding_capable_ratio_bucket[15m])) by (le)) < 0.3
+        for: 20m
+        labels:
+          severity: high
+        annotations:
+          summary: "Less than 30% of retrieved chunks allow grounding"
+
+      - alert: RAGAuthorityScoreLow
+        expr: |
+          histogram_quantile(0.5, sum(rate(cloud_copilot_rag_governance_authority_avg_bucket[15m])) by (le)) < 0.5
+        for: 20m
+        labels:
+          severity: high
+        annotations:
+          summary: "Average chunk authority below 0.5"

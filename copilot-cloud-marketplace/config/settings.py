@@ -122,7 +122,12 @@ COPILOT_SYSTEM_PROMPT_PARAM_NAMES = os.getenv(
     "COPILOT_SYSTEM_PROMPT_PARAM_NAMES",
     "COPILOT_SYSTEM_PROMPT,SYSTEM_PROMPT,System Prompt,prompt_sistema",
 )
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+# LLM do copilot: provedor + família + versão (snapshot). OPENAI_MODEL = override legado.
+COPILOT_LLM_PROVIDER = os.getenv("COPILOT_LLM_PROVIDER", "openai").strip().lower()
+COPILOT_LLM_MODEL = os.getenv("COPILOT_LLM_MODEL", "gpt-4o-mini").strip()
+COPILOT_LLM_VERSION = os.getenv("COPILOT_LLM_VERSION", "").strip() or None
+# Vazio = monta a partir de COPILOT_LLM_PROVIDER + COPILOT_LLM_MODEL + COPILOT_LLM_VERSION
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "").strip()
 COPILOT_ENABLED = os.getenv("COPILOT_ENABLED", "true").lower() in ("1", "true", "yes")
 COPILOT_MAX_TOKENS = int(os.getenv("COPILOT_MAX_TOKENS", "1024"))
 # Quando True, permite incluir `llm_prompt` na resposta se o cliente enviar expose_llm_prompt (evite em prod sem necessidade).
@@ -154,6 +159,22 @@ CLOUD_COPILOT_HTTP_TIMEOUT = float(os.getenv("CLOUD_COPILOT_HTTP_TIMEOUT", "20")
 # Persistencia de chats do FastAPI em CopilotSession/Message/Trace/AuditLog
 COPILOT_FASTAPI_PERSIST_TOKEN = os.getenv("COPILOT_FASTAPI_PERSIST_TOKEN", "").strip()
 COPILOT_DEFAULT_CLIENTE_ID = int(os.getenv("COPILOT_DEFAULT_CLIENTE_ID", "1") or "1")
+
+# Agente de crédito (marketplace via copilot)
+CREDIT_AGENT_ENABLED = os.getenv("CREDIT_AGENT_ENABLED", "true").lower() in ("1", "true", "yes")
+CREDIT_AGENT_REQUIRE_CONFIRMATION = os.getenv(
+    "CREDIT_AGENT_REQUIRE_CONFIRMATION", "true"
+).lower() in ("1", "true", "yes")
+CREDIT_AGENT_MAX_AMOUNT = float(os.getenv("CREDIT_AGENT_MAX_AMOUNT", "100000"))
+CREDIT_AGENT_USE_API_FIRST = os.getenv("CREDIT_AGENT_USE_API_FIRST", "true").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+
+# AI Observability (agentes, LLM via sync marketplace)
+OBSERVABILITY_ENABLED = os.getenv("OBSERVABILITY_ENABLED", "true").lower() in ("1", "true", "yes")
+OBSERVABILITY_BASE_URL = os.getenv("OBSERVABILITY_BASE_URL", "http://127.0.0.1:8030").strip()
 
 STATICFILES_DIRS = [BASE_DIR / "static"]
 

@@ -37,6 +37,9 @@ def embed_query_sync(
         from app.telemetry.metrics import metrics_registry
 
         metrics_registry.cache_ops.labels(layer="embedding", result="hit").inc()
+        from app.enterprise_optimization.cache_metrics import record_embedding_cache_hit
+
+        record_embedding_cache_hit(hit=True, settings=s)
         return entry[1]
 
     from app.rag.embeddings import get_openai_embeddings
@@ -47,6 +50,9 @@ def embed_query_sync(
     from app.telemetry.metrics import metrics_registry
 
     metrics_registry.cache_ops.labels(layer="embedding", result="miss").inc()
+    from app.enterprise_optimization.cache_metrics import record_embedding_cache_hit
+
+    record_embedding_cache_hit(hit=False, settings=s)
     return vec
 
 
@@ -72,6 +78,9 @@ async def embed_query_cached(
                 from app.telemetry.metrics import metrics_registry
 
                 metrics_registry.cache_ops.labels(layer="embedding", result="hit").inc()
+                from app.enterprise_optimization.cache_metrics import record_embedding_cache_hit
+
+                record_embedding_cache_hit(hit=True, settings=s)
                 return [float(x) for x in vec]
         except json.JSONDecodeError:
             pass

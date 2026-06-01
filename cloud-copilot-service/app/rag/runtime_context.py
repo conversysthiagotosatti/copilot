@@ -26,6 +26,10 @@ def build_rag_context_for_chat(
     """
     s = settings or get_settings()
     stats: dict[str, Any] = {"from_cache": lookup.hit, "layer": lookup.cache_layer}
+    if chunks:
+        stats["retrieval_quality"] = round(
+            sum(c.score for c in chunks) / max(len(chunks), 1), 3
+        )
 
     if lookup.hit and lookup.compressed_context:
         metrics_registry.context_compression_ratio.observe(1.0)
@@ -58,6 +62,10 @@ def build_rag_context_for_chat(
                 max(0.0, min(1.0, float(comp_stats["ratio"])))
             )
         text = build_compressed_context_text(compressed, max_chars=s.prompt_max_rag_chars)
+        if getattr(s, "runtime_source_attribution_enabled", True):
+            from app.enterprise_optimization.attribution import build_attribution_footer
+
+            text = (text + build_attribution_footer(working))[: s.prompt_max_rag_chars]
         return text, stats
 
     text = optimize_rag_context(
@@ -65,4 +73,8 @@ def build_rag_context_for_chat(
         max_chars=s.prompt_max_rag_chars,
         max_chunks=s.rag_llm_top_k,
     )
+    if getattr(s, "runtime_source_attribution_enabled", True):
+        from app.enterprise_optimization.attribution import build_attribution_footer
+
+        text = (text + build_attribution_footer(working))[: s.prompt_max_rag_chars]
     return text, stats

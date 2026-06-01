@@ -7,3 +7,12 @@
     </a>
   </li>
 {% endblock %}
+{% block content %}
+  <p class="help" style="margin: 0 0 1rem;">
+    Ingestao JSON do sistema:
+    <code>POST /api/copilot/fastapi/rag/ingest-json/</code>
+    com <code>cliente_id</code>, <code>modulo</code> e <code>payload</code>
+    (header <code>X-Copilot-Persist-Token</code>).
+  </p>
+  {{ block.super }}
+{% endblock %}

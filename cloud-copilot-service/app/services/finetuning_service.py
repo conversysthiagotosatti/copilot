@@ -7,6 +7,8 @@ from typing import Any
 from app.config.logging import get_logger
 from app.config.settings import Settings, get_settings
 from app.finetuning import marketplace_client, openai_training
+from app.llm.copilot_llm_config import get_resolved_default_llm
+from app.services.cliente_llm_config import ClienteLlmOverrides
 from app.schemas.finetuning import FineTuneJobCreateRequest, FineTuneJobResponse
 
 logger = get_logger(__name__)
@@ -42,6 +44,7 @@ class FineTuningService:
         *,
         cliente_id: int | None,
         explicit_model: str | None,
+        cliente_llm: ClienteLlmOverrides | None = None,
     ) -> str:
         if explicit_model:
             return explicit_model
@@ -55,7 +58,7 @@ class FineTuningService:
             )
             if ft:
                 return ft
-        return self.settings.default_llm_model
+        return get_resolved_default_llm(self.settings, cliente_llm)
 
     async def submit_feedback(self, **kwargs: Any) -> dict[str, Any]:
         return await marketplace_client.submit_feedback(settings=self.settings, **kwargs)

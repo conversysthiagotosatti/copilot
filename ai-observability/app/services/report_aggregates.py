@@ -11,6 +11,7 @@ from app.repositories.postgres import get_session_factory
 from app.services.analytics import AnalyticsService
 from app.services.date_range import resolve_dashboard_range
 from app.services.marketplace_sync import MarketplaceSyncService
+from app.telemetry.context import TelemetryContext, get_context, set_context
 
 
 async def _marketplace_stats(
@@ -172,26 +173,35 @@ async def gather_report_context(
     health_scores: list[float] = []
     workflow_scores: list[float] = []
 
+    base_ctx = get_context()
+
     for tid in target_tenants:
         if not tid:
             continue
+        tid_str = str(tid)
+        # Relatório multi-tenant (executivo): alinhar contexto ao tenant da iteração.
+        set_context(
+            TelemetryContext(
+                tenant_id=tid_str,
+                trace_id=(base_ctx.trace_id if base_ctx else f"report-{tid_str}"),
+            )
+        )
         live = await analytics.live_dashboard(
-            tid, days=days, date_from=date_from, date_to=date_to
+            tid_str, days=days, date_from=date_from, date_to=date_to
         )
-        live_by_tenant[tid] = live.model_dump(mode="json")
-        cid = int(tid) if str(tid).isdigit() else None
-        mp = await _marketplace_stats(
-            cid if scope == "tenant" else int(tid) if str(tid).isdigit() else None,
-            period_start,
-            period_end,
-        )
-        mp_by_tenant[tid] = mp
+        live_by_tenant[tid_str] = live.model_dump(mode="json")
+        cid = int(tid_str) if tid_str.isdigit() else None
+        mp = await _marketplace_stats(cid, period_start, period_end)
+        mp_by_tenant[tid_str] = mp
         total_cost += mp.get("total_cost_usd", 0)
         total_events += live.events_in_period
         health_scores.append(live.ai_health_score)
         workflow_scores.append(live.workflow_efficiency_score)
 
-    primary_tid = tenant_id or (target_tenants[0] if target_tenants else "1")
+    if base_ctx:
+        set_context(base_ctx)
+
+    primary_tid = str(tenant_id or (target_tenants[0] if target_tenants else "1"))
     primary_live = live_by_tenant.get(primary_tid)
     primary_mp = mp_by_tenant.get(primary_tid, {})
 

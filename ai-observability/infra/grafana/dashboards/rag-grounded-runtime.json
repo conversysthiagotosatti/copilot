@@ -1,0 +1,33 @@
+{
+  "title": "RAG Grounded Runtime",
+  "uid": "rag-grounded-runtime",
+  "tags": ["rag", "groundedness", "judge"],
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Groundedness score (judge)",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [{"expr": "avg(rate(cloud_copilot_judge_groundedness_score_sum[5m]) / rate(cloud_copilot_judge_groundedness_score_count[5m]))"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Hallucination risk",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [{"expr": "avg(rate(cloud_copilot_judge_hallucination_risk_sum[5m]) / rate(cloud_copilot_judge_hallucination_risk_count[5m]))"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "RAG retrieval latency P95",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [{"expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_rag_retrieval_latency_seconds_bucket[5m])) by (le))"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "RAG cache hit rate",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [{"expr": "sum(rate(cloud_copilot_cache_operations_total{layer=\"rag\",result=\"hit\"}[5m])) / clamp_min(sum(rate(cloud_copilot_cache_operations_total{layer=\"rag\"}[5m])), 0.001)"}]
+    }
+  ]
+}

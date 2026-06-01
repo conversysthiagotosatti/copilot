@@ -1,0 +1,21 @@
+{
+  "title": "Judge Security Violations",
+  "uid": "judge-security",
+  "tags": ["judge", "security"],
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Judge blocks by tenant",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 0},
+      "targets": [{"expr": "sum(rate(cloud_copilot_judge_executions_total{outcome=\"blocked\"}[5m])) by (tenant_id)", "legendFormat": "{{tenant_id}}"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Security events (8030)",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 8},
+      "targets": [{"expr": "sum(rate(ai_security_events_total[5m])) by (event)", "legendFormat": "{{event}}"}]
+    }
+  ]
+}

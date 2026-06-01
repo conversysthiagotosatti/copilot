@@ -106,7 +106,69 @@ def _ingest_sync(
     settings: Settings,
     openai_api_key: str | None = None,
 ) -> dict[str, Any]:
+    if getattr(settings, "rag_governance_enabled", True):
+        from app.rag.governance.ingest_guard import prepare_ingest_metadata
+
+        metadata, collection = prepare_ingest_metadata(tenant_id, metadata, collection)
+    if getattr(settings, "runtime_optimized_chunking_on_ingest", False):
+        max_chunk_chars = int(
+            getattr(settings, "runtime_optimized_chunk_chars", max_chunk_chars)
+        )
+        chunk_overlap = int(
+            getattr(settings, "runtime_optimized_chunk_overlap", chunk_overlap)
+        )
     coll_name = _qdrant_collection_name(tenant_id, collection, settings)
+
+    use_premium = getattr(settings, "rag_premium_ingest_enabled", True) and chunk_strategy in (
+        "semantic",
+        "context",
+        "premium",
+        "",
+    )
+    if use_premium and (text or "").strip():
+        from app.rag.ingestion.indexer import index_premium_chunks
+        from app.rag.ingestion.pipeline import PremiumIngestionPipeline
+
+        doc_name = str(
+            metadata.get("document_name")
+            or metadata.get("title")
+            or metadata.get("filename")
+            or document_id
+        )
+        result = PremiumIngestionPipeline(settings).run(
+            text,
+            document_id=document_id,
+            document_name=doc_name,
+            source_type=str(metadata.get("document_type") or metadata.get("source_type") or "text"),
+            language=str(metadata.get("language") or "pt"),
+            base_metadata=metadata,
+            openai_api_key=openai_api_key,
+        )
+        indexed = index_premium_chunks(
+            result,
+            tenant_id=tenant_id,
+            collection_name=coll_name,
+            settings=settings,
+            base_metadata=metadata,
+            collection=collection,
+            openai_api_key=openai_api_key,
+            index_parents=settings.rag_premium_index_parents,
+        )
+        return {
+            "tenant_id": str(tenant_id),
+            "document_id": document_id,
+            "chunk_strategy": "premium_semantic",
+            "chunks": indexed.get("chunks", 0),
+            "children": indexed.get("children", 0),
+            "parents": indexed.get("parents", 0),
+            "chunk_preview": indexed.get("chunk_preview", []),
+            "ingestion_metrics": result.metrics,
+            "vector_backend": "openai_qdrant",
+            "qdrant_collection": coll_name,
+            "embedding_model": settings.rag_embedding_model,
+            "embedding_dimensions": embedding_vector_size(settings),
+        }
+
     max_chars = max_chunk_chars or settings.rag_default_chunk_chars
     overlap = chunk_overlap if chunk_overlap is not None else settings.rag_default_chunk_overlap
     ctx_chunks: list[ContextChunk] | None = None
@@ -187,7 +249,7 @@ def _docs_to_chunks(results: list[tuple[Document, float]]) -> list[RAGChunk]:
     for doc, score in results:
         meta = dict(doc.metadata or {})
         text = doc.page_content or str(meta.get("text", ""))
-        chunk_id = str(meta.get("document_id", uuid.uuid4()))
+        chunk_id = str(meta.get("chunk_id") or meta.get("document_id", uuid.uuid4()))
         out.append(
             RAGChunk(
                 id=chunk_id,
@@ -295,8 +357,10 @@ def _retrieve_sync(
 
         coll = collections[0]
         store = _get_vectorstore(coll, settings, openai_api_key=openai_api_key)
+        from app.llm.copilot_llm_config import get_resolved_default_llm
+
         llm = ChatOpenAI(
-            model=settings.default_llm_model,
+            model=get_resolved_default_llm(settings),
             api_key=resolved_key,
             temperature=0,
         )
@@ -466,18 +530,42 @@ class LangchainOpenAIRAG:
         from app.schemas.rag_retrieval import RagRetrievalOutcome
 
         settings = self.settings
-        metadata_filters = kwargs.get("metadata_filters")
+        metadata_filters = dict(kwargs.get("metadata_filters") or {})
+        retrieve_k = int(metadata_filters.get("retrieve_k") or settings.rag_retrieve_top_k)
+        llm_k = int(metadata_filters.get("llm_k") or settings.rag_llm_top_k)
+        if getattr(settings, "runtime_performance_enabled", True):
+            from app.runtime_performance.pipeline import resolve_pipeline_plan
+
+            plan = resolve_pipeline_plan(
+                query,
+                metadata_filters,
+                settings=settings,
+                base_retrieve_k=retrieve_k,
+                base_llm_k=llm_k,
+            )
+            retrieve_k = plan.retrieve_k
+            llm_k = plan.llm_k
+            metadata_filters["pipeline_mode"] = plan.mode
+            metadata_filters["retrieve_k"] = retrieve_k
+            metadata_filters["llm_k"] = llm_k
         cache = get_retrieval_cache(settings)
         lookup = await cache.get(
             tenant_id,
             query,
             collection=collection,
             metadata_filters=metadata_filters,
-            retrieve_k=settings.rag_retrieve_top_k,
-            llm_k=settings.rag_llm_top_k,
+            retrieve_k=retrieve_k,
+            llm_k=llm_k,
             openai_api_key=kwargs.get("openai_api_key"),
         )
         if lookup.hit and lookup.chunks is not None:
+            from app.enterprise_optimization.cache_metrics import record_retrieval_cache_hit
+
+            record_retrieval_cache_hit(
+                hit=True,
+                layer=str(lookup.cache_layer or lookup.hit_type or "exact"),
+                settings=settings,
+            )
             logger.info(
                 "retrieval_cache_hit",
                 hit_type=lookup.hit_type,
@@ -497,9 +585,14 @@ class LangchainOpenAIRAG:
             context_hints=context_hints,
             multi_query=multi_query,
             settings=settings,
-            metadata_filters=kwargs.get("metadata_filters"),
+            metadata_filters=metadata_filters,
             openai_api_key=kwargs.get("openai_api_key"),
         )
+
+        if getattr(settings, "runtime_performance_enabled", True):
+            from app.runtime_performance.metrics import record_cache_hit
+
+            record_cache_hit(layer="retrieval", hit=False)
 
         await cache.set(
             tenant_id,
@@ -507,8 +600,8 @@ class LangchainOpenAIRAG:
             chunks,
             collection=collection,
             metadata_filters=metadata_filters,
-            retrieve_k=settings.rag_retrieve_top_k,
-            llm_k=settings.rag_llm_top_k,
+            retrieve_k=retrieve_k,
+            llm_k=llm_k,
             openai_api_key=kwargs.get("openai_api_key"),
         )
         return RagRetrievalOutcome(chunks=chunks, lookup=lookup)

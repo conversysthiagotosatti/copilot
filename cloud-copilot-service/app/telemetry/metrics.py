@@ -173,6 +173,195 @@ INTENT_RETRIEVAL_SAVED = Counter(
     "cloud_copilot_intent_retrieval_saved_total",
     "Vector retrievals avoided by intent layer",
 )
+JUDGE_EXECUTIONS = Counter(
+    "cloud_copilot_judge_executions_total",
+    "Judge layer evaluations",
+    labelnames=("tenant_id", "outcome"),
+)
+JUDGE_LATENCY = Histogram(
+    "cloud_copilot_judge_latency_seconds",
+    "Judge layer latency",
+    labelnames=("tenant_id",),
+    buckets=(0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5),
+)
+JUDGE_HALLUCINATION_RISK = Histogram(
+    "cloud_copilot_judge_hallucination_risk",
+    "Hallucination risk score from judge",
+    labelnames=("tenant_id",),
+    buckets=(0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
+)
+JUDGE_GROUNDEDNESS = Histogram(
+    "cloud_copilot_judge_groundedness_score",
+    "Groundedness score from judge",
+    labelnames=("tenant_id",),
+    buckets=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
+)
+RAG_GOV_GENERATED_RATIO = Histogram(
+    "cloud_copilot_rag_governance_generated_content_ratio",
+    "Share of retrieved chunks flagged as AI-generated",
+    buckets=(0.0, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0),
+)
+RAG_GOV_AUTHORITY_AVG = Histogram(
+    "cloud_copilot_rag_governance_authority_avg",
+    "Average authority_score of retrieved chunks",
+    buckets=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
+)
+RAG_GOV_GROUNDING_CAPABLE = Histogram(
+    "cloud_copilot_rag_governance_grounding_capable_ratio",
+    "Ratio of chunks eligible for technical grounding",
+    buckets=(0.0, 0.1, 0.2, 0.3, 0.5, 0.7, 0.85, 1.0),
+)
+RAG_GOV_RETRIEVAL_QUALITY = Histogram(
+    "cloud_copilot_rag_governance_retrieval_quality",
+    "Composite retrieval quality score",
+    buckets=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
+)
+RAG_GOV_SEMANTIC_OVERLAP = Histogram(
+    "cloud_copilot_rag_governance_semantic_overlap",
+    "Mean semantic similarity of retrieved chunks",
+    buckets=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
+)
+RAG_GOV_CHUNKS = Histogram(
+    "cloud_copilot_rag_governance_chunks_returned",
+    "Chunks after governance filters",
+    buckets=(0, 1, 2, 3, 4, 5, 8, 10, 15),
+)
+RAG_GOV_SOURCE = Counter(
+    "cloud_copilot_rag_governance_source_distribution_total",
+    "Retrieved chunks by governance source",
+    labelnames=("source",),
+)
+RAG_GOV_INTENT = Counter(
+    "cloud_copilot_rag_governance_intent_total",
+    "Governed retrievals by intent",
+    labelnames=("intent",),
+)
+JUDGE_DECISIONS = Counter(
+    "cloud_copilot_judge_decisions_total",
+    "Judge outcomes (approved, blocked, regenerate)",
+    labelnames=("decision",),
+)
+RUNTIME_CONTEXT_COMPRESSION = Histogram(
+    "cloud_copilot_runtime_context_compression_ratio",
+    "Enterprise pre-LLM context compression ratio",
+    buckets=(0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
+)
+RUNTIME_SEMANTIC_DEDUP = Counter(
+    "cloud_copilot_runtime_semantic_dedup_chunks_removed_total",
+    "Chunks removed by enterprise semantic deduplication",
+)
+RUNTIME_TOKEN_REDUCTION = Histogram(
+    "cloud_copilot_runtime_token_reduction_ratio",
+    "Token reduction from enterprise optimization",
+    buckets=(0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
+)
+RUNTIME_TOP_K = Histogram(
+    "cloud_copilot_runtime_top_k_retrieve",
+    "Retrieve top-k used after enterprise tuning",
+    buckets=(1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20),
+)
+RUNTIME_LLM_K = Histogram(
+    "cloud_copilot_runtime_top_k_llm",
+    "LLM top-k after enterprise tuning",
+    buckets=(1, 2, 3, 4, 5, 6, 8, 10, 12, 15),
+)
+RUNTIME_JUDGE_FAST = Histogram(
+    "cloud_copilot_runtime_judge_fast_latency_seconds",
+    "Fast judge path latency",
+    buckets=(0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5),
+)
+RUNTIME_JUDGE_ASYNC = Counter(
+    "cloud_copilot_runtime_judge_async_scheduled_total",
+    "Deep judge evaluations scheduled async",
+)
+RUNTIME_REGENERATION = Counter(
+    "cloud_copilot_runtime_regeneration_events_total",
+    "Enterprise regeneration triggers",
+    labelnames=("reason",),
+)
+RUNTIME_SEMANTIC_DEDUP_RATIO = Histogram(
+    "cloud_copilot_runtime_semantic_deduplication_ratio",
+    "Ratio of chunks removed by semantic dedup",
+    buckets=(0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
+)
+RUNTIME_RETRIEVAL_CACHE_OPS = Counter(
+    "cloud_copilot_runtime_retrieval_cache_operations_total",
+    "Enterprise retrieval cache hits/misses",
+    labelnames=("layer", "result"),
+)
+RUNTIME_EMBEDDING_CACHE_OPS = Counter(
+    "cloud_copilot_runtime_embedding_cache_operations_total",
+    "Enterprise embedding cache hits/misses",
+    labelnames=("result",),
+)
+RUNTIME_JUDGE_ASYNC_LATENCY = Histogram(
+    "cloud_copilot_runtime_judge_async_latency_seconds",
+    "Deep judge async evaluation latency",
+    buckets=(0.1, 0.5, 1, 2, 5, 8, 12, 20, 30, 60),
+)
+CONTROLLED_ARCH_REASONING = Counter(
+    "cloud_copilot_controlled_architecture_reasoning_usage_total",
+    "Responses using controlled architectural reasoning mode",
+)
+CONTROLLED_PARTIAL_GROUNDING = Counter(
+    "cloud_copilot_controlled_partial_grounding_total",
+    "Partial grounding acceptances by response type",
+    labelnames=("type",),
+)
+CONTROLLED_REASONING_ACCEPT = Counter(
+    "cloud_copilot_controlled_reasoning_acceptance_total",
+    "Hybrid reasoning approvals by response type",
+    labelnames=("type",),
+)
+CONTROLLED_STRICT_BLOCK = Counter(
+    "cloud_copilot_controlled_strict_blocks_total",
+    "Strict factual blocks by response type",
+    labelnames=("type",),
+)
+CONTROLLED_HYBRID_BLOCK = Counter(
+    "cloud_copilot_controlled_hybrid_blocks_total",
+    "Hybrid mode blocks by response type",
+    labelnames=("type",),
+)
+CONTROLLED_CONFIDENCE = Counter(
+    "cloud_copilot_controlled_confidence_distribution_total",
+    "Confidence label distribution",
+    labelnames=("confidence",),
+)
+CONTROLLED_GOV_TYPE = Counter(
+    "cloud_copilot_controlled_governance_type_total",
+    "Governance policy applied by response type",
+    labelnames=("type",),
+)
+CONTROLLED_INFERENCE_RATIO = Histogram(
+    "cloud_copilot_controlled_inference_ratio",
+    "Ratio of inferred vs retrieved content",
+    buckets=(0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
+)
+RUNTIME_PERF_PIPELINE = Counter(
+    "cloud_copilot_runtime_perf_pipeline_total",
+    "Fast vs deep pipeline usage",
+    labelnames=("mode",),
+)
+RUNTIME_PERF_CACHE = Counter(
+    "cloud_copilot_runtime_perf_cache_operations_total",
+    "Performance-layer cache tracking",
+    labelnames=("layer", "result"),
+)
+RUNTIME_PERF_CONTEXT_REDUCTION = Histogram(
+    "cloud_copilot_runtime_perf_context_reduction_ratio",
+    "Context reduction from performance pipeline",
+    buckets=(0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
+)
+RUNTIME_PERF_SEMANTIC = Histogram(
+    "cloud_copilot_runtime_perf_semantic_processing_seconds",
+    "Semantic processing time (fast judge v3, MMR, etc.)",
+    buckets=(0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5),
+)
+RUNTIME_PERF_REGENERATION = Counter(
+    "cloud_copilot_runtime_perf_regeneration_total",
+    "Regeneration events under performance limits",
+)
 
 
 class MetricsRegistry:
@@ -212,6 +401,44 @@ class MetricsRegistry:
     intent_tokens_saved = INTENT_TOKENS_SAVED
     intent_blocked = INTENT_BLOCKED
     intent_retrieval_saved = INTENT_RETRIEVAL_SAVED
+    judge_executions = JUDGE_EXECUTIONS
+    judge_latency = JUDGE_LATENCY
+    judge_hallucination_risk = JUDGE_HALLUCINATION_RISK
+    judge_groundedness = JUDGE_GROUNDEDNESS
+    rag_governance_generated_ratio = RAG_GOV_GENERATED_RATIO
+    rag_governance_authority_avg = RAG_GOV_AUTHORITY_AVG
+    rag_governance_grounding_capable_ratio = RAG_GOV_GROUNDING_CAPABLE
+    rag_governance_retrieval_quality = RAG_GOV_RETRIEVAL_QUALITY
+    rag_governance_semantic_overlap = RAG_GOV_SEMANTIC_OVERLAP
+    rag_governance_chunks = RAG_GOV_CHUNKS
+    rag_governance_source_distribution = RAG_GOV_SOURCE
+    rag_governance_intent = RAG_GOV_INTENT
+    judge_decisions = JUDGE_DECISIONS
+    runtime_context_compression_ratio = RUNTIME_CONTEXT_COMPRESSION
+    runtime_semantic_dedup_removed = RUNTIME_SEMANTIC_DEDUP
+    runtime_token_reduction_ratio = RUNTIME_TOKEN_REDUCTION
+    runtime_top_k_used = RUNTIME_TOP_K
+    runtime_llm_k_used = RUNTIME_LLM_K
+    runtime_judge_fast_latency = RUNTIME_JUDGE_FAST
+    runtime_judge_async_scheduled = RUNTIME_JUDGE_ASYNC
+    runtime_regeneration_events = RUNTIME_REGENERATION
+    runtime_semantic_dedup_ratio = RUNTIME_SEMANTIC_DEDUP_RATIO
+    runtime_retrieval_cache_ops = RUNTIME_RETRIEVAL_CACHE_OPS
+    runtime_embedding_cache_ops = RUNTIME_EMBEDDING_CACHE_OPS
+    runtime_judge_async_latency = RUNTIME_JUDGE_ASYNC_LATENCY
+    controlled_architecture_reasoning_usage = CONTROLLED_ARCH_REASONING
+    controlled_partial_grounding = CONTROLLED_PARTIAL_GROUNDING
+    controlled_reasoning_acceptance = CONTROLLED_REASONING_ACCEPT
+    controlled_strict_blocks = CONTROLLED_STRICT_BLOCK
+    controlled_hybrid_blocks = CONTROLLED_HYBRID_BLOCK
+    controlled_confidence_distribution = CONTROLLED_CONFIDENCE
+    controlled_governance_type = CONTROLLED_GOV_TYPE
+    controlled_inference_ratio = CONTROLLED_INFERENCE_RATIO
+    runtime_perf_pipeline = RUNTIME_PERF_PIPELINE
+    runtime_perf_cache_ops = RUNTIME_PERF_CACHE
+    runtime_perf_context_reduction = RUNTIME_PERF_CONTEXT_REDUCTION
+    runtime_perf_semantic_seconds = RUNTIME_PERF_SEMANTIC
+    runtime_perf_regeneration = RUNTIME_PERF_REGENERATION
 
     @staticmethod
     def render_prometheus() -> tuple[bytes, str]:

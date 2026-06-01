@@ -69,6 +69,44 @@ TOOL_LATENCY = Histogram(
     buckets=(0.1, 0.5, 1, 2, 5, 10, 30, 120),
 )
 
+# Agents (credit_agent, runtime nodes, …)
+AGENT_EXECUTIONS = Counter(
+    "ai_agent_executions_total",
+    "Agent runs",
+    ["tenant_id", "agent", "outcome"],
+)
+AGENT_LATENCY = Histogram(
+    "ai_agent_latency_seconds",
+    "Agent execution latency",
+    ["tenant_id", "agent"],
+    buckets=(0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30),
+)
+
+# Judge Layer (LLM-as-Judge)
+JUDGE_EXECUTIONS = Counter(
+    "ai_judge_executions_total",
+    "Judge layer evaluations",
+    ["tenant_id", "outcome"],
+)
+JUDGE_LATENCY = Histogram(
+    "ai_judge_latency_seconds",
+    "Judge layer latency",
+    ["tenant_id"],
+    buckets=(0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5),
+)
+JUDGE_HALLUCINATION_RISK = Histogram(
+    "ai_judge_hallucination_risk",
+    "Judge hallucination risk score",
+    ["tenant_id"],
+    buckets=(0.05, 0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95, 1.0),
+)
+JUDGE_GROUNDEDNESS = Histogram(
+    "ai_judge_groundedness_score",
+    "Judge groundedness score",
+    ["tenant_id"],
+    buckets=(0.2, 0.4, 0.55, 0.7, 0.8, 0.9, 0.95, 1.0),
+)
+
 # Security
 SECURITY_EVENTS = Counter(
     "ai_security_events_total",
@@ -109,6 +147,12 @@ class MetricsRegistry:
     workflow_loops = WORKFLOW_LOOPS
     tool_executions = TOOL_EXECUTIONS
     tool_latency = TOOL_LATENCY
+    agent_executions = AGENT_EXECUTIONS
+    agent_latency = AGENT_LATENCY
+    judge_executions = JUDGE_EXECUTIONS
+    judge_latency = JUDGE_LATENCY
+    judge_hallucination_risk = JUDGE_HALLUCINATION_RISK
+    judge_groundedness = JUDGE_GROUNDEDNESS
     security_events = SECURITY_EVENTS
     token_cost = TOKEN_COST_USD
     http_requests = HTTP_REQUESTS

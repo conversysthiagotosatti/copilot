@@ -3,7 +3,14 @@
 from __future__ import annotations
 
 from app.config.settings import Settings
-from app.intent.schemas import EnterpriseIntent, ExecutionPriority, IntentClassification, SecurityRisk, SecurityClassification
+from app.intent.schemas import (
+    EnterpriseIntent,
+    ExecutionPriority,
+    IntentClassification,
+    SecurityClassification,
+    SecurityRisk,
+)
+from app.services.cliente_llm_config import ClienteLlmOverrides
 
 
 class ModelRoutingEngine:
@@ -19,7 +26,10 @@ class ModelRoutingEngine:
         *,
         explicit_model: str | None = None,
         tenant_model: str | None = None,
+        cliente_llm: ClienteLlmOverrides | None = None,
     ) -> tuple[str | None, ExecutionPriority]:
+        from app.llm.copilot_llm_config import get_resolved_default_llm, resolve_intent_model
+
         if explicit_model:
             return explicit_model, ExecutionPriority.normal
         if tenant_model:
@@ -29,29 +39,32 @@ class ModelRoutingEngine:
         intent = classification.intent
 
         if security.risk in (SecurityRisk.critical, SecurityRisk.high):
-            return s.intent_model_security, ExecutionPriority.high
+            return (
+                resolve_intent_model(s, EnterpriseIntent.security_suspicious, cliente_llm),
+                ExecutionPriority.high,
+            )
 
         priority = ExecutionPriority.normal
         model: str | None = None
 
         if intent == EnterpriseIntent.small_talk:
-            model = s.intent_model_small_talk
+            model = resolve_intent_model(s, EnterpriseIntent.small_talk, cliente_llm)
             priority = ExecutionPriority.low
         elif intent == EnterpriseIntent.general_knowledge:
-            model = s.intent_model_general
+            model = resolve_intent_model(s, EnterpriseIntent.general_knowledge, cliente_llm)
             priority = ExecutionPriority.low
         elif intent == EnterpriseIntent.rag_required:
-            model = s.intent_model_rag
+            model = resolve_intent_model(s, EnterpriseIntent.rag_required, cliente_llm)
         elif intent == EnterpriseIntent.tool_execution:
-            model = s.intent_model_tools
+            model = resolve_intent_model(s, EnterpriseIntent.tool_execution, cliente_llm)
             priority = ExecutionPriority.high
         elif intent == EnterpriseIntent.workflow:
-            model = s.intent_model_workflow
+            model = resolve_intent_model(s, EnterpriseIntent.workflow, cliente_llm)
             priority = ExecutionPriority.high
         elif intent == EnterpriseIntent.reasoning:
-            model = s.intent_model_reasoning
+            model = resolve_intent_model(s, EnterpriseIntent.reasoning, cliente_llm)
             priority = ExecutionPriority.high
         else:
-            model = s.default_llm_model
+            model = get_resolved_default_llm(s, cliente_llm)
 
         return model, priority

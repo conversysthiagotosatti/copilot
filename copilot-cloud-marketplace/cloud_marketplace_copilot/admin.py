@@ -1,7 +1,7 @@
 from django.contrib import admin
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.urls import path, reverse
-from django.utils.html import format_html
+from django.utils.html import format_html, mark_safe
 
 from django.conf import settings
 
@@ -18,6 +18,10 @@ from cloud_marketplace_copilot.models import (
     CopilotTenantConfig,
     CopilotTrace,
     LlmTokenPrice,
+)
+from cloud_marketplace_copilot.services.rag_composition import (
+    list_rag_messages,
+    message_rag_composition,
 )
 from cloud_marketplace_copilot.services.rag_document import process_rag_document, purge_rag_document
 from cloud_marketplace_copilot.services.rag_explorer import explore_rag
@@ -185,11 +189,77 @@ class CopilotRagExplorerAdminMixin:
         return render(request, "admin/rag_explorer.html", ctx)
 
 
+class CopilotRagCompositionAdminMixin:
+    """URLs admin para inspecionar composicao RAG por mensagem de chat."""
+
+    def get_urls(self):
+        urls = super().get_urls()
+        opts = self.model._meta
+        custom = [
+            path(
+                "composicao-rag/",
+                self.admin_site.admin_view(self.rag_composition_list_view),
+                name=f"{opts.app_label}_{opts.model_name}_composicao_rag",
+            ),
+            path(
+                "composicao-rag/<int:message_id>/",
+                self.admin_site.admin_view(self.rag_composition_detail_view),
+                name=f"{opts.app_label}_{opts.model_name}_composicao_rag_detail",
+            ),
+        ]
+        return custom + urls
+
+    def rag_composition_list_view(self, request):
+        cliente_id = (request.GET.get("cliente_id") or "").strip()
+        session_id = (request.GET.get("session_id") or "").strip()
+        cid: int | None = None
+        sid: int | None = None
+        if cliente_id.isdigit():
+            cid = int(cliente_id)
+        if session_id.isdigit():
+            sid = int(session_id)
+        rows = list_rag_messages(cliente_id=cid, session_id=sid, limit=50)
+        ctx = {
+            "title": "Composicao RAG (turnos de chat)",
+            "cliente_id": cliente_id or getattr(settings, "COPILOT_DEFAULT_CLIENTE_ID", "1"),
+            "session_id": session_id,
+            "rows": rows,
+            "detail_url_name": "admin:cloud_marketplace_copilot_copilotmessage_composicao_rag_detail",
+        }
+        return render(request, "admin/rag_composition_list.html", ctx)
+
+    def rag_composition_detail_view(self, request, message_id: int):
+        import json
+
+        msg = get_object_or_404(
+            CopilotMessage.objects.select_related("session"),
+            pk=message_id,
+            role=CopilotMessage.Role.ASSISTANT,
+        )
+        view = message_rag_composition(msg)
+        snap = view.get("snapshot") or {}
+        ctx = {
+            "title": f"Composicao RAG — mensagem #{msg.pk}",
+            "message": msg,
+            "view": view,
+            "compression_json": json.dumps(snap.get("compression") or {}, indent=2, ensure_ascii=False),
+            "judge_json": json.dumps(snap.get("judge") or {}, indent=2, ensure_ascii=False),
+            "list_url": reverse("admin:cloud_marketplace_copilot_copilotmessage_composicao_rag"),
+            "change_url": reverse(
+                "admin:cloud_marketplace_copilot_copilotmessage_change",
+                args=[msg.pk],
+            ),
+        }
+        return render(request, "admin/rag_composition_detail.html", ctx)
+
+
 @admin.register(CopilotRagDocument)
 class CopilotRagDocumentAdmin(CopilotRagExplorerAdminMixin, admin.ModelAdmin):
     list_display = (
         "id",
         "titulo",
+        "source_type",
+        "source_record_id",
         "cliente_id",
         "modulo",
         "status",
@@ -198,8 +268,8 @@ class CopilotRagDocumentAdmin(CopilotRagExplorerAdminMixin, admin.ModelAdmin):
         "ativo",
         "updated_at",
     )
-    list_filter = ("status", "modulo", "ativo", "chunk_strategy")
-    search_fields = ("titulo", "rag_document_id", "error_message")
+    list_filter = ("status", "source_type", "modulo", "ativo", "chunk_strategy")
+    search_fields = ("titulo", "rag_document_id", "source_record_id", "error_message")
     readonly_fields = (
         "status",
         "rag_document_id",
@@ -221,6 +291,9 @@ class CopilotRagDocumentAdmin(CopilotRagExplorerAdminMixin, admin.ModelAdmin):
                     "arquivo",
                     "cliente_id",
                     "modulo",
+                    "source_type",
+                    "source_record_id",
+                    "source_metadata",
                     "collection",
                     "chunk_strategy",
                     "ativo",
@@ -336,15 +409,30 @@ class CopilotRagDocumentAdmin(CopilotRagExplorerAdminMixin, admin.ModelAdmin):
 
 @admin.register(CopilotSession)
 class CopilotSessionAdmin(admin.ModelAdmin):
-    list_display = ("id", "cliente_id", "module", "title", "msg_count", "updated_at")
+    list_display = ("id", "cliente_id", "module", "title", "msg_count", "rag_composition_link", "updated_at")
     list_filter = ("module", "created_at")
     search_fields = ("title", "cliente_id")
-    readonly_fields = ("created_at", "updated_at")
+    readonly_fields = ("created_at", "updated_at", "rag_composition_link")
     inlines = [CopilotMessageInline]
+    fieldsets = (
+        (None, {"fields": ("cliente_id", "user_id", "external_session_id", "module", "title", "rag_composition_link")}),
+        ("Auditoria", {"fields": ("created_at", "updated_at")}),
+    )
 
     @admin.display(description="Mensagens")
     def msg_count(self, obj: CopilotSession) -> int:
         return obj.messages.count()
+
+    @admin.display(description="Composicao RAG")
+    def rag_composition_link(self, obj: CopilotSession) -> str:
+        if not obj.pk:
+            return "—"
+        url = reverse("admin:cloud_marketplace_copilot_copilotmessage_composicao_rag")
+        return format_html(
+            '<a href="{}?session_id={}">Ver turnos com RAG</a>',
+            url,
+            obj.pk,
+        )
 
 
 @admin.register(LlmTokenPrice)
@@ -365,13 +453,15 @@ class LlmTokenPriceAdmin(admin.ModelAdmin):
 
 
 @admin.register(CopilotMessage)
-class CopilotMessageAdmin(admin.ModelAdmin):
+class CopilotMessageAdmin(CopilotRagCompositionAdminMixin, admin.ModelAdmin):
     inlines = [CopilotMessageImageInline]
+    change_list_template = "admin/cloud_marketplace_copilot/copilotmessage/change_list.html"
     list_display = (
         "id",
         "session",
         "role",
         "content_preview",
+        "rag_composition_link",
         "consulted_at",
         "estimated_cost_usd",
         "llm_model",
@@ -387,6 +477,8 @@ class CopilotMessageAdmin(admin.ModelAdmin):
         "role",
         "content",
         "llm_context",
+        "rag_composition_panel",
+        "composicao_rag_admin_link",
         "tokens",
         "prompt_tokens",
         "completion_tokens",
@@ -404,7 +496,9 @@ class CopilotMessageAdmin(admin.ModelAdmin):
                     "session",
                     "role",
                     "content",
+                    "composicao_rag_admin_link",
                     "llm_context",
+                    "rag_composition_panel",
                     "llm_model",
                     "consulted_at",
                 ),
@@ -428,6 +522,61 @@ class CopilotMessageAdmin(admin.ModelAdmin):
     def content_preview(self, obj: CopilotMessage) -> str:
         t = (obj.content or "").strip()
         return t[:100] + ("…" if len(t) > 100 else "")
+
+    @admin.display(description="RAG")
+    def rag_composition_link(self, obj: CopilotMessage) -> str:
+        if obj.role != CopilotMessage.Role.ASSISTANT or not obj.pk:
+            return "—"
+        meta = obj.metadata if isinstance(obj.metadata, dict) else {}
+        has = bool(meta.get("rag_composition") or (obj.llm_context or "").strip())
+        if not has:
+            return "—"
+        url = reverse(
+            "admin:cloud_marketplace_copilot_copilotmessage_composicao_rag_detail",
+            args=[obj.pk],
+        )
+        return format_html('<a href="{}">Ver composicao</a>', url)
+
+    @admin.display(description="Painel RAG")
+    def rag_composition_panel(self, obj: CopilotMessage) -> str:
+        if not obj.pk or obj.role != CopilotMessage.Role.ASSISTANT:
+            return "—"
+        view = message_rag_composition(obj)
+        snap = view.get("snapshot") or {}
+        parts = [
+            "<div style='font-size:13px'>",
+            f"<p><strong>RAG ativo:</strong> {'sim' if view.get('has_rag') else 'nao'} · "
+            f"<strong>Contexto LLM:</strong> {view.get('llm_context_chars', 0)} chars</p>",
+        ]
+        if snap:
+            parts.append(
+                f"<p><strong>Chunks:</strong> {len(snap.get('chunks') or [])} · "
+                f"<strong>Contexto RAG:</strong> {snap.get('rag_context_chars', 0)} chars · "
+                f"<strong>Latencia RAG:</strong> {(snap.get('latency_ms') or {}).get('rag', '—')} ms</p>"
+            )
+            comp = snap.get("compression") or {}
+            if comp:
+                parts.append(f"<p><strong>Compressao:</strong> <code>{comp}</code></p>")
+        layers = view.get("layers") or []
+        if layers:
+            parts.append("<ul>")
+            for layer in layers[:8]:
+                parts.append(
+                    f"<li><strong>{layer.get('label')}</strong> — {layer.get('chars', 0)} chars</li>"
+                )
+            parts.append("</ul>")
+        parts.append("</div>")
+        return mark_safe("".join(parts))
+
+    @admin.display(description="Composicao RAG (pagina completa)")
+    def composicao_rag_admin_link(self, obj: CopilotMessage) -> str:
+        if not obj.pk or obj.role != CopilotMessage.Role.ASSISTANT:
+            return "—"
+        url = reverse(
+            "admin:cloud_marketplace_copilot_copilotmessage_composicao_rag_detail",
+            args=[obj.pk],
+        )
+        return format_html('<a href="{}" target="_blank">Abrir composicao RAG</a>', url)
 
 
 @admin.register(CopilotTrace)

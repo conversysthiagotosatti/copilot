@@ -26,6 +26,8 @@ from cloud_marketplace_copilot.services.openai_key import resolve_openai_api_key
 from cloud_marketplace_copilot.services.system_prompt import resolve_system_prompt
 from django.utils import timezone
 
+from cloud_marketplace_copilot.services.credit_agent import CreditAgent
+from cloud_marketplace_copilot.services.copilot_llm_parametro import resolve_cliente_openai_model_id
 from cloud_marketplace_copilot.services.token_pricing import estimate_llm_cost_usd
 from cloud_marketplace_copilot.services.token_usage import normalize_llm_usage, rough_token_estimate
 
@@ -62,7 +64,12 @@ def _llm_grounding_block() -> str:
         "o backend ja agregou o que conseguiu; descreva so o que consta no JSON. "
         "(4) Se houver conversys_monolith.note ou marketplace_saldo.note, incorpore na resposta. "
         "(5) Se fastapi_rag.chunks tiver texto, use-o para procedimentos, glossario e documentacao; "
-        "combine com os dados estruturados (cesta, saldo, VMs) sem contradize-los."
+        "combine com os dados estruturados (cesta, saldo, VMs) sem contradize-los. "
+        "(6) Perguntas sobre produtos da cesta: liste TODOS os itens de marketplace_cesta "
+        "(campo produto, grupo_nome, ativo). Nunca diga que a base de conhecimento nao tem "
+        "informacao se marketplace_cesta tiver itens. "
+        "(7) Em perguntas tecnicas (ex.: Kubernetes, GPU, backup), sugira produtos do catalogo "
+        "ou da cesta que atendam o cenario. Nunca cite [Chunk N] na resposta."
     )
 
 
@@ -222,8 +229,9 @@ def _llm_reply(
         {"role": "system", "content": full_system},
         {"role": "user", "content": user_content},
     ]
+    llm_model_id = resolve_cliente_openai_model_id(cliente_id)
     payload = {
-        "model": settings.OPENAI_MODEL,
+        "model": llm_model_id,
         "messages": messages,
         "max_tokens": settings.COPILOT_MAX_TOKENS,
     }
@@ -251,7 +259,7 @@ def _llm_reply(
         usage.get("completion_tokens"),
         usage.get("total_tokens"),
     )
-    model_id = (data.get("model") or settings.OPENAI_MODEL or "").strip() or (settings.OPENAI_MODEL or "unknown")
+    model_id = (data.get("model") or llm_model_id or "").strip() or (llm_model_id or "unknown")
     return LlmCallResult(
         text=text,
         model=model_id,
@@ -330,12 +338,25 @@ class CloudMarketplaceChatService:
             metadata={"intent": intent, "token_estimate": True},
         )
 
-        reply: str
+        reply: str = ""
         engine_used = "rules"
         conversys_payload: Any = None
         llm_result: LlmCallResult | None = None
+        credit_payload: dict[str, Any] | None = None
+        context: dict[str, Any] | None = None
 
-        if local_only:
+        credit_payload = CreditAgent().handle(
+            message=message,
+            cliente_id=cliente_id,
+            session=session,
+            user=user,
+            bearer_token=self.api.token,
+        )
+        if credit_payload:
+            reply = credit_payload.get("reply", "")
+            engine_used = "credit_agent"
+            intent = "credit_add"
+        elif local_only:
             context = build_local_context_snapshot(cliente_id, mod)
             context = merge_conversys_monolith_into_context(context, cliente_id, mod)
             context = merge_copilot_contexto_textos_into_context(context, cliente_id, mod)
@@ -457,9 +478,30 @@ class CloudMarketplaceChatService:
             "llm_model": asst_llm,
             "usage": asst_meta.get("usage"),
         }
+        if credit_payload:
+            out["credit"] = {
+                k: credit_payload[k]
+                for k in (
+                    "handled_by",
+                    "credit_action",
+                    "credit_pending",
+                    "credit_result",
+                    "credit_ui",
+                    "error",
+                )
+                if k in credit_payload
+            }
+            if credit_payload.get("credit_ui"):
+                out["credit_ui"] = credit_payload["credit_ui"]
+        if reply and context and engine_used != "credit_agent":
+            from cloud_marketplace_copilot.services.cesta_product_ui import build_product_acquire_ui
+
+            product_ui = build_product_acquire_ui(reply, context, cliente_id=cliente_id)
+            if product_ui:
+                out["product_ui"] = product_ui
         if include_llm_prompt and llm_result and llm_result.prompt_messages:
             out["llm_prompt"] = {
-                "model": settings.OPENAI_MODEL,
+                "model": resolve_cliente_openai_model_id(cliente_id),
                 "max_tokens": settings.COPILOT_MAX_TOKENS,
                 "messages": llm_result.prompt_messages,
                 "consolidated": _llm_prompt_consolidated_text(llm_result.prompt_messages),

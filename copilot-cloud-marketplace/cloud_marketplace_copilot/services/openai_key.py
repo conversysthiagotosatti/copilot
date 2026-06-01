@@ -42,6 +42,10 @@ def mask_parametro_valor_for_llm_context(nome: str, valor: str | None) -> str | 
 
     if is_system_prompt_param_name(nome) and (valor or "").strip():
         return "[system prompt — usado na camada SYSTEM do LLM]"
+    from cloud_marketplace_copilot.services.copilot_llm_parametro import is_llm_config_param_name
+
+    if is_llm_config_param_name(nome) and (valor or "").strip():
+        return "[config LLM copilot]"
     return valor
 
 

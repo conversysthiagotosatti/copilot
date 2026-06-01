@@ -21,6 +21,7 @@ from app.intent.token_budget import TokenOptimizationEngine
 from app.intent.tool_decision import ToolDecisionEngine
 from app.intent.workflow import WorkflowOrchestrationEngine
 from app.schemas.chat import ChatRequest
+from app.services.cliente_llm_config import ClienteLlmOverrides
 from app.security.audit import AuditLogger
 from app.telemetry.metrics import metrics_registry
 
@@ -65,6 +66,7 @@ class IntentEngine:
         user_text: str,
         *,
         explicit_model: str | None = None,
+        cliente_llm: ClienteLlmOverrides | None = None,
     ) -> RuntimeRoutePlan:
         t0 = time.perf_counter()
         meta = req.metadata or {}
@@ -107,6 +109,7 @@ class IntentEngine:
             security,
             explicit_model=explicit_model or req.model,
             tenant_model=str(meta.get("tenant_model") or "") or None,
+            cliente_llm=cliente_llm,
         )
 
         blocked = security.blocked

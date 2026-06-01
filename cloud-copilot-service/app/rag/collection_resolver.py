@@ -23,7 +23,25 @@ def resolve_search_collections(
     tenant_id: UUID,
     collection: str | None,
     settings: Settings,
+    *,
+    query: str | None = None,
+    metadata: dict | None = None,
 ) -> list[str]:
+    if getattr(settings, "rag_governance_enabled", True) and query is not None:
+        from app.rag.governance.retrieval import resolve_governed_collection_names
+
+        grounding_only = bool((metadata or {}).get("rag_grounding_only"))
+        governed = resolve_governed_collection_names(
+            tenant_id,
+            query=query,
+            settings=settings,
+            metadata=metadata,
+            collection_hint=normalize_rag_collection_hint(tenant_id, collection, settings),
+            grounding_only=grounding_only,
+        )
+        if governed:
+            return governed
+
     hint = normalize_rag_collection_hint(tenant_id, collection, settings)
     prefix = f"{settings.qdrant_collection_prefix}_{tenant_id.hex}"
 

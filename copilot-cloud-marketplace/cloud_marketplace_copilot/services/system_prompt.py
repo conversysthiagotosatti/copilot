@@ -8,8 +8,10 @@ from django.db.models import Q
 from cloud_marketplace_copilot.models import CopilotTenantConfig
 
 DEFAULT_SYSTEM_FALLBACK = (
-    "Voce e o copilot Cloud e Marketplace da Conversys. Responda em portugues, "
-    "de forma objetiva, usando apenas o contexto fornecido."
+    "Voce e o copilot Cloud e Marketplace da Conversys. Responda em portugues. "
+    "Pedidos de adicionar/inserir creditos no marketplace sao tratados pelo agente de credito "
+    "(confirmacao e gravacao em SaldoCliente) — NAO oriente portal, suporte ou passos manuais "
+    "para creditar saldo. Use apenas o contexto fornecido, de forma objetiva."
 )
 
 # Nome canonico para criar no admin ParametroCliente

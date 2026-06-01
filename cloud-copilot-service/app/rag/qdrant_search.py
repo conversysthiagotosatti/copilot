@@ -62,6 +62,10 @@ def semantic_search_filtered(
     vector = embed_query_sync(query, settings, api_key=openai_api_key)
     metrics_registry.rag_embedding_latency.observe(time.perf_counter() - t_emb)
     q_filter = build_qdrant_filter(tenant_id, metadata_filters)
+    if getattr(settings, "rag_premium_retrieval_enabled", False):
+        from app.rag.retrieval.hierarchical import premium_retrieval_filter
+
+        q_filter = premium_retrieval_filter(q_filter, child_only=True)
 
     threshold = score_threshold if score_threshold is not None else settings.rag_min_score
     search_params = qm.SearchParams(

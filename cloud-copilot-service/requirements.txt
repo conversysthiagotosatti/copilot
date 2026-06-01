@@ -25,4 +25,5 @@ prometheus-client>=0.21.0
 aiokafka>=0.11.0
 structlog>=24.4.0
 tenacity>=9.0.0
+celery>=5.4.0
 python-multipart>=0.0.12

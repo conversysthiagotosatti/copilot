@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.models.schemas import (
+    AgentMetricsIngest,
     LlmMetricsIngest,
     RagMetricsIngest,
     TelemetryIngestRequest,
@@ -50,6 +51,18 @@ async def ingest_rag(body: RagMetricsIngest):
 async def ingest_tool(body: ToolMetricsIngest):
     _bind_context_from_body(body.tenant_id, body.trace_id, workflow_id=body.workflow_id)
     return await _svc.ingest_tool(body)
+
+
+@router.post("/agents")
+async def ingest_agent(body: AgentMetricsIngest):
+    _bind_context_from_body(
+        body.tenant_id,
+        body.trace_id,
+        user_id=body.user_id,
+        workflow_id=body.workflow_id,
+        session_id=body.session_id,
+    )
+    return await _svc.ingest_agent(body)
 
 
 @router.post("/workflows")

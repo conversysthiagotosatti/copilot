@@ -1,0 +1,73 @@
+{
+  "title": "Conversys Agent Runtime",
+  "uid": "conversys-agent-runtime",
+  "tags": ["copilot", "langgraph", "runtime"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Workflows / status",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [
+        {
+          "expr": "sum(rate(cloud_copilot_runtime_workflows_total[5m])) by (status)",
+          "legendFormat": "{{status}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Node latency P95",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_runtime_node_latency_seconds_bucket[5m])) by (le, node))",
+          "legendFormat": "{{node}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Security blocks",
+      "type": "stat",
+      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 8},
+      "targets": [{"expr": "sum(increase(cloud_copilot_runtime_security_blocks_total[24h]))"}]
+    },
+    {
+      "id": 4,
+      "title": "Approvals pending",
+      "type": "stat",
+      "gridPos": {"h": 4, "w": 6, "x": 6, "y": 8},
+      "targets": [{"expr": "sum(increase(cloud_copilot_runtime_approvals_total{status=\"pending\"}[1h]))"}]
+    },
+    {
+      "id": 5,
+      "title": "Tool execution (proxy)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 12},
+      "targets": [
+        {
+          "expr": "sum(rate(cloud_copilot_runtime_workflows_total{status=\"completed\"}[5m]))",
+          "legendFormat": "completed"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Tenant activity",
+      "type": "bargauge",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 12},
+      "targets": [
+        {
+          "expr": "sum(increase(cloud_copilot_runtime_workflows_total[1h])) by (tenant_id)",
+          "legendFormat": "{{tenant_id}}"
+        }
+      ]
+    }
+  ]
+}

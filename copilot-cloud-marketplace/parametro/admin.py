@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.urls import reverse
 from django.utils.html import format_html
 
+from cloud_marketplace_copilot.services.copilot_llm_parametro import ALL_LLM_PARAM_NAMES
 from cloud_marketplace_copilot.services.system_prompt import CANONICAL_PARAM_NAME
 from parametro.models import ParametroCliente
 
@@ -21,8 +22,8 @@ class ParametroClienteAdmin(admin.ModelAdmin):
             {
                 "fields": ("cliente", "nome"),
                 "description": (
-                    f"Para o prompt de sistema do copilot (camada &lt;SYSTEM&gt; no LLM), "
-                    f"use o nome <strong>{CANONICAL_PARAM_NAME}</strong> e coloque o texto em <em>valor</em>."
+                    f"Prompt de sistema: <strong>{CANONICAL_PARAM_NAME}</strong>. "
+                    f"LLM do copilot (tela dedicada): {', '.join(ALL_LLM_PARAM_NAMES)}."
                 ),
             },
         ),

@@ -10,12 +10,22 @@ from cloud_marketplace_copilot.views import (
     CopilotTenantConfigViewSet,
     CopilotTraceViewSet,
     FastApiChatPersistView,
+    FastApiRagJsonIngestView,
+    CopilotRagJsonIngestView,
+    FastApiClienteContextView,
+    FastApiClienteLlmConfigView,
     FastApiClientePromptView,
     FastApiFineTuneExamplesView,
     FastApiFineTuneFeedbackView,
     FastApiFineTuneJobSyncView,
     FastApiFineTuneModelView,
     HealthView,
+)
+from cloud_marketplace_copilot.views_cesta import FastApiCestaAddView
+from cloud_marketplace_copilot.views_credits import (
+    FastApiCreditCancelView,
+    FastApiCreditConfirmView,
+    FastApiCreditInteractView,
 )
 
 router = DefaultRouter()
@@ -35,9 +45,49 @@ urlpatterns = [
         name="copilot-fastapi-persist",
     ),
     path(
+        "copilot/fastapi/rag/ingest-json/",
+        FastApiRagJsonIngestView.as_view(),
+        name="copilot-fastapi-rag-ingest-json",
+    ),
+    path(
+        "copilot/rag/ingest-json/",
+        CopilotRagJsonIngestView.as_view(),
+        name="copilot-rag-ingest-json",
+    ),
+    path(
+        "copilot/fastapi/credits/interact/",
+        FastApiCreditInteractView.as_view(),
+        name="copilot-fastapi-credit-interact",
+    ),
+    path(
+        "copilot/fastapi/credits/confirm/",
+        FastApiCreditConfirmView.as_view(),
+        name="copilot-fastapi-credit-confirm",
+    ),
+    path(
+        "copilot/fastapi/credits/cancel/",
+        FastApiCreditCancelView.as_view(),
+        name="copilot-fastapi-credit-cancel",
+    ),
+    path(
+        "copilot/fastapi/cesta/add/",
+        FastApiCestaAddView.as_view(),
+        name="copilot-fastapi-cesta-add",
+    ),
+    path(
         "copilot/fastapi/cliente-prompt/",
         FastApiClientePromptView.as_view(),
         name="copilot-fastapi-cliente-prompt",
+    ),
+    path(
+        "copilot/fastapi/cliente-context/",
+        FastApiClienteContextView.as_view(),
+        name="copilot-fastapi-cliente-context",
+    ),
+    path(
+        "copilot/fastapi/cliente-llm-config/",
+        FastApiClienteLlmConfigView.as_view(),
+        name="copilot-fastapi-cliente-llm-config",
     ),
     path(
         "copilot/fastapi/finetune/examples/",

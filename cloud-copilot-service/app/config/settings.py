@@ -58,6 +58,7 @@ class Settings(BaseSettings):
         default=None,
         alias="MARKETPLACE_CHAT_PERSIST_TOKEN",
     )
+    credit_agent_enabled: bool = Field(default=True, alias="CREDIT_AGENT_ENABLED")
     default_cliente_id: int | None = Field(default=None, alias="DEFAULT_CLIENTE_ID")
 
     observability_enabled: bool = Field(default=True, alias="OBSERVABILITY_ENABLED")
@@ -82,7 +83,16 @@ class Settings(BaseSettings):
     # LLM / agents
     openai_api_key: SecretStr | None = Field(default=None, alias="OPENAI_API_KEY")
     litellm_base_url: str | None = Field(default=None, alias="LITELLM_BASE_URL")
-    default_llm_model: str = Field(default="gpt-4o-mini", alias="DEFAULT_LLM_MODEL")
+    # Override completo (opcional). Se vazio, usa COPILOT_LLM_PROVIDER + MODEL + VERSION.
+    default_llm_model: str = Field(default="", alias="DEFAULT_LLM_MODEL")
+    copilot_llm_provider: str = Field(default="openai", alias="COPILOT_LLM_PROVIDER")
+    copilot_llm_model: str = Field(default="gpt-4o-mini", alias="COPILOT_LLM_MODEL")
+    copilot_llm_version: str | None = Field(default=None, alias="COPILOT_LLM_VERSION")
+    intent_llm_use_copilot_default: bool = Field(
+        default=True,
+        alias="INTENT_LLM_USE_COPILOT_DEFAULT",
+        description="Quando true, todos os intents usam o mesmo modelo COPILOT_LLM_*",
+    )
 
     # Kafka
     kafka_enabled: bool = Field(default=True, alias="KAFKA_ENABLED")
@@ -168,12 +178,184 @@ class Settings(BaseSettings):
     rag_hybrid_enabled: bool = Field(default=True, alias="RAG_HYBRID_ENABLED")
     rag_hybrid_rrf_k: int = Field(default=60, ge=10, le=200, alias="RAG_HYBRID_RRF_K")
     rag_hybrid_keyword_weight: float = Field(default=0.35, ge=0.0, le=1.0, alias="RAG_HYBRID_KEYWORD_WEIGHT")
+    rag_semantic_rerank_enabled: bool = Field(default=True, alias="RAG_SEMANTIC_RERANK_ENABLED")
+    rag_semantic_rerank_weight: float = Field(default=0.55, ge=0.0, le=1.0, alias="RAG_SEMANTIC_RERANK_WEIGHT")
+    rag_semantic_grounding_enabled: bool = Field(default=True, alias="RAG_SEMANTIC_GROUNDING_ENABLED")
+    rag_semantic_support_threshold: float = Field(
+        default=0.58,
+        ge=0.35,
+        le=0.99,
+        alias="RAG_SEMANTIC_SUPPORT_THRESHOLD",
+        description="Similaridade minima (coseno) para frase totalmente ancorada no RAG.",
+    )
+    rag_semantic_partial_threshold: float = Field(
+        default=0.42,
+        ge=0.25,
+        le=0.95,
+        alias="RAG_SEMANTIC_PARTIAL_THRESHOLD",
+        description="Similaridade minima para ancoragem parcial (paráfrase).",
+    )
+    rag_grounding_hallucination_cap: float = Field(
+        default=0.72,
+        ge=0.3,
+        le=1.0,
+        alias="RAG_GROUNDING_HALLUCINATION_CAP",
+        description="Teto de risco quando retrieval e similaridade media sao aceitaveis.",
+    )
+    rag_max_unsupported_sentences: int = Field(
+        default=4, ge=0, le=20, alias="RAG_MAX_UNSUPPORTED_SENTENCES"
+    )
+    rag_grounding_cache_enabled: bool = Field(default=True, alias="RAG_GROUNDING_CACHE_ENABLED")
+    rag_grounding_cache_ttl_seconds: int = Field(default=300, ge=0, alias="RAG_GROUNDING_CACHE_TTL_SECONDS")
+    rag_grounded_mode_enabled: bool = Field(default=True, alias="RAG_GROUNDED_MODE_ENABLED")
+    rag_force_retrieval_first: bool = Field(default=True, alias="RAG_FORCE_RETRIEVAL_FIRST")
     rag_semantic_chunking: bool = Field(default=True, alias="RAG_SEMANTIC_CHUNKING")
     rag_context_compression_enabled: bool = Field(default=True, alias="RAG_CONTEXT_COMPRESSION_ENABLED")
     rag_embedding_cache_enabled: bool = Field(default=True, alias="RAG_EMBEDDING_CACHE_ENABLED")
     rag_embedding_cache_ttl_seconds: int = Field(default=3600, ge=60, le=86400, alias="RAG_EMBEDDING_CACHE_TTL_SECONDS")
     rag_default_chunk_chars: int = Field(default=900, ge=300, le=4000, alias="RAG_DEFAULT_CHUNK_CHARS")
     rag_default_chunk_overlap: int = Field(default=80, ge=0, le=300, alias="RAG_DEFAULT_CHUNK_OVERLAP")
+
+    # Premium RAG ingestion & retrieval
+    rag_premium_ingest_enabled: bool = Field(default=True, alias="RAG_PREMIUM_INGEST_ENABLED")
+    rag_premium_retrieval_enabled: bool = Field(default=True, alias="RAG_PREMIUM_RETRIEVAL_ENABLED")
+    rag_premium_hierarchical_retrieval: bool = Field(
+        default=True, alias="RAG_PREMIUM_HIERARCHICAL_RETRIEVAL"
+    )
+    rag_premium_index_parents: bool = Field(default=True, alias="RAG_PREMIUM_INDEX_PARENTS")
+    rag_semantic_chunk_similarity_threshold: float = Field(
+        default=0.82, ge=0.5, le=0.99, alias="RAG_SEMANTIC_CHUNK_SIMILARITY_THRESHOLD"
+    )
+    rag_premium_parent_min_chars: int = Field(
+        default=6000, ge=1000, le=50000, alias="RAG_PREMIUM_PARENT_MIN_CHARS"
+    )
+    rag_premium_parent_max_chars: int = Field(
+        default=20000, ge=2000, le=80000, alias="RAG_PREMIUM_PARENT_MAX_CHARS"
+    )
+    rag_premium_child_min_chars: int = Field(
+        default=900, ge=200, le=8000, alias="RAG_PREMIUM_CHILD_MIN_CHARS"
+    )
+    rag_premium_child_max_chars: int = Field(
+        default=2800, ge=400, le=12000, alias="RAG_PREMIUM_CHILD_MAX_CHARS"
+    )
+    rag_embedding_provider: str = Field(default="openai", alias="RAG_EMBEDDING_PROVIDER")
+    rag_cross_encoder_rerank_enabled: bool = Field(
+        default=False, alias="RAG_CROSS_ENCODER_RERANK_ENABLED"
+    )
+    rag_cross_encoder_model: str = Field(
+        default="BAAI/bge-reranker-base", alias="RAG_CROSS_ENCODER_MODEL"
+    )
+    rag_premium_semantic_compression: bool = Field(
+        default=True, alias="RAG_PREMIUM_SEMANTIC_COMPRESSION"
+    )
+
+    # Enterprise RAG governance (knowledge isolation, authority ranking, grounding-only)
+    rag_governance_enabled: bool = Field(default=True, alias="RAG_GOVERNANCE_ENABLED")
+    rag_grounding_only_mode_enabled: bool = Field(
+        default=True, alias="RAG_GROUNDING_ONLY_MODE_ENABLED"
+    )
+    rag_governance_groundedness_minimum: float = Field(
+        default=0.7,
+        ge=0.0,
+        le=1.0,
+        alias="RAG_GOVERNANCE_GROUNDEDNESS_MINIMUM",
+        description="Judge block/regenerate threshold when governance is enabled.",
+    )
+    rag_governance_hallucination_maximum: float = Field(
+        default=0.2,
+        ge=0.0,
+        le=1.0,
+        alias="RAG_GOVERNANCE_HALLUCINATION_MAXIMUM",
+        description="Judge block threshold when governance is enabled.",
+    )
+    rag_governance_groundedness_trigger: float = Field(
+        default=0.7,
+        ge=0.0,
+        le=1.0,
+        alias="RAG_GOVERNANCE_GROUNDEDNESS_TRIGGER",
+        description="Activate grounding-only retrieval when runtime score below this.",
+    )
+    rag_governance_hallucination_trigger: float = Field(
+        default=0.2,
+        ge=0.0,
+        le=1.0,
+        alias="RAG_GOVERNANCE_HALLUCINATION_TRIGGER",
+    )
+
+    # Enterprise runtime optimization (incremental layer — backward compatible)
+    runtime_enterprise_optimization_enabled: bool = Field(
+        default=True, alias="RUNTIME_ENTERPRISE_OPTIMIZATION_ENABLED"
+    )
+    runtime_dynamic_top_k_enabled: bool = Field(default=True, alias="RUNTIME_DYNAMIC_TOP_K_ENABLED")
+    runtime_query_expansion_enabled: bool = Field(default=True, alias="RUNTIME_QUERY_EXPANSION_ENABLED")
+    runtime_semantic_dedup_enabled: bool = Field(default=True, alias="RUNTIME_SEMANTIC_DEDUP_ENABLED")
+    runtime_dedup_jaccard_threshold: float = Field(
+        default=0.72, ge=0.5, le=0.95, alias="RUNTIME_DEDUP_JACCARD_THRESHOLD"
+    )
+    runtime_pre_llm_compression_enabled: bool = Field(
+        default=True, alias="RUNTIME_PRE_LLM_COMPRESSION_ENABLED"
+    )
+    runtime_compression_target_ratio: float = Field(
+        default=0.45, ge=0.1, le=0.9, alias="RUNTIME_COMPRESSION_TARGET_RATIO"
+    )
+    runtime_async_deep_judge_enabled: bool = Field(
+        default=True, alias="RUNTIME_ASYNC_DEEP_JUDGE_ENABLED"
+    )
+    runtime_hard_enforcement_enabled: bool = Field(
+        default=True, alias="RUNTIME_HARD_ENFORCEMENT_ENABLED"
+    )
+    runtime_low_confidence_mode_enabled: bool = Field(
+        default=True, alias="RUNTIME_LOW_CONFIDENCE_MODE_ENABLED"
+    )
+    runtime_source_attribution_enabled: bool = Field(
+        default=True, alias="RUNTIME_SOURCE_ATTRIBUTION_ENABLED"
+    )
+    runtime_min_retrieval_quality: float = Field(
+        default=0.5, ge=0.0, le=1.0, alias="RUNTIME_MIN_RETRIEVAL_QUALITY"
+    )
+    runtime_optimized_chunk_chars: int = Field(
+        default=450,
+        ge=200,
+        le=1200,
+        alias="RUNTIME_OPTIMIZED_CHUNK_CHARS",
+        description="Target chunk size for new premium ingests when RUNTIME_OPTIMIZED_CHUNKING=true.",
+    )
+    runtime_optimized_chunk_overlap: int = Field(
+        default=50, ge=0, le=200, alias="RUNTIME_OPTIMIZED_CHUNK_OVERLAP"
+    )
+    runtime_optimized_chunking_on_ingest: bool = Field(
+        default=False,
+        alias="RUNTIME_OPTIMIZED_CHUNKING_ON_INGEST",
+        description="When true, new ingests use smaller chunks (does not reindex existing).",
+    )
+
+    # Controlled Enterprise Reasoning RAG (architecture-aware governance, reduces overblocking)
+    controlled_reasoning_enabled: bool = Field(
+        default=True, alias="CONTROLLED_REASONING_ENABLED"
+    )
+    controlled_reasoning_append_footer: bool = Field(
+        default=True, alias="CONTROLLED_REASONING_APPEND_FOOTER"
+    )
+
+    # Runtime performance (fast/deep pipelines — latency optimization)
+    runtime_performance_enabled: bool = Field(default=True, alias="RUNTIME_PERFORMANCE_ENABLED")
+    runtime_perf_deep_judge_on_demand: bool = Field(
+        default=True, alias="RUNTIME_PERF_DEEP_JUDGE_ON_DEMAND"
+    )
+    runtime_perf_deep_judge_grounding_trigger: float = Field(
+        default=0.55, ge=0.0, le=1.0, alias="RUNTIME_PERF_DEEP_JUDGE_GROUNDING_TRIGGER"
+    )
+    runtime_perf_deep_judge_hallucination_trigger: float = Field(
+        default=0.35, ge=0.0, le=1.0, alias="RUNTIME_PERF_DEEP_JUDGE_HALLUCINATION_TRIGGER"
+    )
+    runtime_perf_fast_max_chunks: int = Field(default=4, ge=2, le=10, alias="RUNTIME_PERF_FAST_MAX_CHUNKS")
+    runtime_perf_fast_max_tokens: int = Field(
+        default=4000, ge=1000, le=16000, alias="RUNTIME_PERF_FAST_MAX_TOKENS"
+    )
+    runtime_perf_deep_max_chunks: int = Field(default=6, ge=3, le=15, alias="RUNTIME_PERF_DEEP_MAX_CHUNKS")
+    runtime_perf_max_regenerations: int = Field(
+        default=1, ge=0, le=2, alias="RUNTIME_PERF_MAX_REGENERATIONS"
+    )
 
     # Qdrant HNSW / indexing
     rag_qdrant_hnsw_m: int = Field(default=16, ge=4, le=64, alias="RAG_QDRANT_HNSW_M")
@@ -217,10 +399,78 @@ class Settings(BaseSettings):
         default=True, alias="INTENT_WORKFLOW_ASYNC_ENABLED"
     )
 
+    # Judge Layer (LLM-as-Judge governance)
+    judge_layer_enabled: bool = Field(default=True, alias="JUDGE_LAYER_ENABLED")
+    judge_persist_enabled: bool = Field(default=True, alias="JUDGE_PERSIST_ENABLED")
+    judge_cache_enabled: bool = Field(default=True, alias="JUDGE_CACHE_ENABLED")
+    judge_cache_ttl_seconds: int = Field(default=300, ge=0, alias="JUDGE_CACHE_TTL_SECONDS")
+    judge_model: str = Field(default="gpt-4o-mini", alias="JUDGE_MODEL")
+    judge_use_llm_deep: bool = Field(default=False, alias="JUDGE_USE_LLM_DEEP")
+    judge_groundedness_minimum: float = Field(
+        default=0.42,
+        ge=0.0,
+        le=1.0,
+        alias="JUDGE_GROUNDEDNESS_MINIMUM",
+        description="Minimo de groundedness para bloquear (ancoragem semantica, nao literal).",
+    )
+    judge_hallucination_maximum: float = Field(
+        default=0.68,
+        ge=0.0,
+        le=1.0,
+        alias="JUDGE_HALLUCINATION_MAXIMUM",
+        description="Bloqueio apenas quando risco de desancoragem supera este valor.",
+    )
+    judge_quality_minimum: float = Field(default=0.60, alias="JUDGE_QUALITY_MINIMUM")
+    judge_workflow_efficiency_minimum: float = Field(default=0.50, alias="JUDGE_WORKFLOW_EFFICIENCY_MINIMUM")
+    judge_token_efficiency_minimum: float = Field(default=0.40, alias="JUDGE_TOKEN_EFFICIENCY_MINIMUM")
+    judge_final_score_minimum: float = Field(default=0.70, alias="JUDGE_FINAL_SCORE_MINIMUM")
+    judge_security_risk_maximum: str = Field(default="medium", alias="JUDGE_SECURITY_RISK_MAXIMUM")
+    judge_block_prompt_injection: bool = Field(default=True, alias="JUDGE_BLOCK_PROMPT_INJECTION")
+    judge_block_tenant_violation: bool = Field(default=True, alias="JUDGE_BLOCK_TENANT_VIOLATION")
+    judge_block_unsafe_tool: bool = Field(default=True, alias="JUDGE_BLOCK_UNSAFE_TOOL")
+    judge_block_workflow_loop: bool = Field(default=True, alias="JUDGE_BLOCK_WORKFLOW_LOOP")
+    judge_block_credential_exposure: bool = Field(default=True, alias="JUDGE_BLOCK_CREDENTIAL_EXPOSURE")
+    judge_escalate_on_high_risk: bool = Field(default=True, alias="JUDGE_ESCALATE_ON_HIGH_RISK")
+    judge_regenerate_on_low_groundedness: bool = Field(
+        default=True, alias="JUDGE_REGENERATE_ON_LOW_GROUNDEDNESS"
+    )
+
+    # Agent runtime (LangGraph)
+    agent_runtime_enabled: bool = Field(default=True, alias="AGENT_RUNTIME_ENABLED")
+    celery_enabled: bool = Field(default=False, alias="CELERY_ENABLED")
+    celery_broker_url: str = Field(
+        default="redis://localhost:6379/1",
+        alias="CELERY_BROKER_URL",
+    )
+    celery_result_backend: str = Field(
+        default="redis://localhost:6379/2",
+        alias="CELERY_RESULT_BACKEND",
+    )
+
     chat_images_enabled: bool = Field(default=True, alias="CHAT_IMAGES_ENABLED")
     chat_image_max_bytes: int = Field(default=5_242_880, ge=1024, le=20_971_520, alias="CHAT_IMAGE_MAX_BYTES")
     chat_image_max_count: int = Field(default=4, ge=1, le=8, alias="CHAT_IMAGE_MAX_COUNT")
     chat_image_vision_model: str = Field(default="gpt-4o-mini", alias="CHAT_IMAGE_VISION_MODEL")
+    chat_image_vision_use_copilot_llm: bool = Field(
+        default=True,
+        alias="CHAT_IMAGE_VISION_USE_COPILOT_LLM",
+    )
+
+    chat_documents_enabled: bool = Field(default=True, alias="CHAT_DOCUMENTS_ENABLED")
+    chat_document_max_bytes: int = Field(
+        default=15_728_640,
+        ge=1024,
+        le=52_428_800,
+        alias="CHAT_DOCUMENT_MAX_BYTES",
+        description="15 MB default per file",
+    )
+    chat_document_max_count: int = Field(default=3, ge=1, le=5, alias="CHAT_DOCUMENT_MAX_COUNT")
+    chat_document_max_chars_per_file: int = Field(
+        default=24_000, ge=2000, le=120_000, alias="CHAT_DOCUMENT_MAX_CHARS_PER_FILE"
+    )
+    chat_document_max_chars_total: int = Field(
+        default=48_000, ge=4000, le=200_000, alias="CHAT_DOCUMENT_MAX_CHARS_TOTAL"
+    )
 
     # OpenTelemetry
     otel_enabled: bool = Field(default=False, alias="OTEL_ENABLED")

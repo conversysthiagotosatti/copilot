@@ -1,0 +1,63 @@
+{
+  "title": "Runtime Performance (Fast vs Deep)",
+  "uid": "runtime-performance",
+  "tags": ["performance", "rag", "judge", "cache"],
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "1. Fast vs Deep Pipeline",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [{"expr": "sum by (mode) (rate(cloud_copilot_runtime_perf_pipeline_total[5m]))"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "2. Cache Hit Rate (perf layer)",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [{"expr": "sum(rate(cloud_copilot_runtime_perf_cache_operations_total{result=\"hit\"}[5m])) / clamp_min(sum(rate(cloud_copilot_runtime_perf_cache_operations_total[5m])), 0.001)"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "3. RAG Pipeline Latency P95",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [{"expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_rag_pipeline_latency_seconds_bucket[5m])) by (le))"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "4. Context Reduction",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [{"expr": "histogram_quantile(0.5, sum(rate(cloud_copilot_runtime_perf_context_reduction_ratio_bucket[5m])) by (le))"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "5. Semantic Processing (Judge V3 / MMR)",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+      "targets": [{"expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_runtime_perf_semantic_processing_seconds_bucket[5m])) by (le))"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "6. Judge Fast vs Async Deep",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+      "targets": [
+        {"expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_runtime_judge_fast_latency_seconds_bucket[5m])) by (le))", "legendFormat": "fast"},
+        {"expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_runtime_judge_async_latency_seconds_bucket[5m])) by (le))", "legendFormat": "deep_async"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "7. LLM + Chat Latency P95",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 24},
+      "targets": [
+        {"expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_llm_latency_seconds_bucket[5m])) by (le))", "legendFormat": "llm"},
+        {"expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_chat_latency_seconds_bucket[5m])) by (le))", "legendFormat": "chat"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "8. Regeneration Events",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 24},
+      "targets": [{"expr": "rate(cloud_copilot_runtime_perf_regeneration_total[5m])"}]
+    }
+  ]
+}

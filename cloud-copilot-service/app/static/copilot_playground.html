@@ -178,6 +178,90 @@
       color: var(--muted);
       margin-top: 0.5rem;
     }
+    .credit-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+      padding: 0.65rem 0.75rem;
+      background: rgb(45 212 191 / 10%);
+      border: 1px solid rgb(45 212 191 / 35%);
+      border-radius: 10px;
+    }
+    .credit-actions-label {
+      width: 100%;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      margin: 0 0 0.15rem;
+    }
+    .btn-credit-confirm {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 0.55rem 0.9rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: var(--accent);
+      color: #0f172a;
+    }
+    .btn-credit-confirm:hover { filter: brightness(1.05); }
+    .btn-credit-confirm:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-credit-cancel {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.55rem 0.9rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: transparent;
+      color: var(--muted);
+    }
+    .btn-credit-cancel:hover { color: var(--text); border-color: var(--muted); }
+    .btn-credit-cancel:disabled { opacity: 0.45; cursor: not-allowed; }
+    .product-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+      padding: 0.65rem 0.75rem;
+      background: rgb(99 102 241 / 12%);
+      border: 1px solid rgb(129 140 248 / 35%);
+      border-radius: 10px;
+    }
+    .product-actions-label {
+      width: 100%;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #a5b4fc;
+      margin: 0 0 0.15rem;
+    }
+    .btn-product-acquire {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 0.55rem 0.9rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: #6366f1;
+      color: #fff;
+    }
+    .btn-product-acquire:hover { filter: brightness(1.08); }
+    .btn-product-acquire.in-cesta {
+      background: #1e3a5f;
+      border: 1px solid #3d8bfd;
+      color: #e8eef7;
+    }
+    .btn-product-acquire:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      background: var(--border);
+      color: var(--muted);
+    }
     .composer {
       padding: 1rem;
       border-top: 1px solid var(--border);
@@ -253,6 +337,68 @@
       border-radius: 6px;
       border: 1px solid var(--border);
     }
+    .document-preview-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+      min-height: 0;
+    }
+    .document-preview-bar:empty { display: none; }
+    .doc-chip {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.35rem 0.5rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      font-size: 0.75rem;
+      max-width: 220px;
+    }
+    .doc-chip span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .doc-chip button {
+      border: none;
+      border-radius: 4px;
+      background: rgb(0 0 0 / 45%);
+      color: #fff;
+      width: 20px;
+      height: 20px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .msg.user .msg-docs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-top: 0.35rem;
+    }
+    .msg.user .msg-docs .doc-tag {
+      font-size: 0.72rem;
+      padding: 0.2rem 0.45rem;
+      border-radius: 6px;
+      background: rgb(45 212 191 / 15%);
+      border: 1px solid var(--border);
+      color: var(--accent);
+    }
+    .composer-toolbar {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .composer-toolbar .btn-attach {
+      width: auto;
+      padding: 0.4rem 0.65rem;
+      font-size: 0.78rem;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
   </style>
 </head>
 <body>
@@ -317,7 +463,12 @@
         </div>
         <div class="composer">
           <div id="image-preview-bar" class="image-preview-bar"></div>
-          <textarea id="user-input" placeholder="Sua pergunta ao copilot… (Ctrl+V para colar imagem)"></textarea>
+          <div id="document-preview-bar" class="document-preview-bar"></div>
+          <div class="composer-toolbar">
+            <input type="file" id="file-input" accept=".pdf,.doc,.docx,.txt,.md,.markdown" multiple hidden />
+            <button type="button" class="btn btn-attach" id="btn-attach-doc" title="PDF, Word, TXT, Markdown">Anexar documento</button>
+          </div>
+          <textarea id="user-input" placeholder="Sua pergunta… Ctrl+V para colar imagem ou documento (PDF, Word, TXT, MD)"></textarea>
           <div class="actions">
             <button type="button" class="btn btn-primary" id="btn-send">Enviar</button>
             <button type="button" class="btn btn-ghost" id="btn-clear">Limpar</button>
@@ -352,7 +503,10 @@
     let sessionId = "playground-" + Math.random().toString(36).slice(2, 10);
     let chatHistory = [];
     let pendingImages = [];
+    let pendingDocuments = [];
     const MAX_IMAGES = 4;
+    const MAX_DOCUMENTS = 3;
+    const MAX_DOC_BYTES = 15 * 1024 * 1024;
 
     function renderImagePreviews() {
       const bar = document.getElementById("image-preview-bar");
@@ -390,6 +544,76 @@
       renderImagePreviews();
     }
 
+    function isDocFile(file) {
+      const n = (file.name || "").toLowerCase();
+      if (/\.(pdf|docx?|txt|md|markdown)$/i.test(n)) return true;
+      const t = (file.type || "").toLowerCase();
+      return /pdf|word|plain|markdown|msword|officedocument/.test(t);
+    }
+
+    function renderDocumentPreviews() {
+      const bar = document.getElementById("document-preview-bar");
+      bar.innerHTML = "";
+      pendingDocuments.forEach((doc, idx) => {
+        const chip = document.createElement("div");
+        chip.className = "doc-chip";
+        const label = document.createElement("span");
+        label.textContent = doc.filename || "documento";
+        label.title = doc.filename || "";
+        const rm = document.createElement("button");
+        rm.type = "button";
+        rm.textContent = "×";
+        rm.title = "Remover";
+        rm.onclick = () => {
+          pendingDocuments.splice(idx, 1);
+          renderDocumentPreviews();
+        };
+        chip.appendChild(label);
+        chip.appendChild(rm);
+        bar.appendChild(chip);
+      });
+    }
+
+    function addPendingDocument(dataUrl, mime, filename) {
+      if (pendingDocuments.length >= MAX_DOCUMENTS) {
+        appendSystem("Máximo de " + MAX_DOCUMENTS + " documentos por mensagem.");
+        return;
+      }
+      pendingDocuments.push({
+        data_url: dataUrl,
+        mime_type: mime || null,
+        filename: filename || "documento.bin",
+      });
+      renderDocumentPreviews();
+    }
+
+    function readFileAsDataUrl(file, onOk) {
+      if (file.size > MAX_DOC_BYTES) {
+        appendSystem("Arquivo muito grande (máx. 15 MB): " + (file.name || ""));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => onOk(reader.result, file.type, file.name);
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById("btn-attach-doc").addEventListener("click", () => {
+      document.getElementById("file-input").click();
+    });
+
+    document.getElementById("file-input").addEventListener("change", (e) => {
+      const files = e.target.files;
+      if (!files) return;
+      for (const file of files) {
+        if (!isDocFile(file)) {
+          appendSystem("Formato não suportado: " + (file.name || file.type));
+          continue;
+        }
+        readFileAsDataUrl(file, addPendingDocument);
+      }
+      e.target.value = "";
+    });
+
     document.getElementById("user-input").addEventListener("paste", (e) => {
       const items = e.clipboardData && e.clipboardData.items;
       if (!items) return;
@@ -403,6 +627,13 @@
             addPendingImage(reader.result, file.type, file.name || "paste.png");
           };
           reader.readAsDataURL(file);
+          continue;
+        }
+        if (item.kind === "file") {
+          const file = item.getAsFile();
+          if (!file || !isDocFile(file)) continue;
+          e.preventDefault();
+          readFileAsDataUrl(file, addPendingDocument);
         }
       }
     });
@@ -537,12 +768,195 @@
       return k || undefined;
     }
 
-    function appendMessage(role, text, meta, imageUrls) {
+    function formatReply(text) {
+      return String(text || "").replace(/\*\*/g, "");
+    }
+
+    function resolveProductUi(data) {
+      if (data && data.product_ui && data.product_ui.show_acquire_buttons) {
+        return Object.assign({}, data.product_ui);
+      }
+      return null;
+    }
+
+    async function acquireProductViaApi(ui, catalogoProdutoId) {
+      const clienteId = ui.cliente_id || parseInt(document.getElementById("cliente-id").value, 10) || 1;
+      return apiFetch("/api/v1/chat/cesta/add", {
+        cliente_id: clienteId,
+        catalogo_produto_id: catalogoProdutoId,
+      });
+    }
+
+    function productAcquireLabel(p) {
+      const name = p.label || ("Produto #" + p.catalogo_produto_id);
+      const qty = p.cesta_quantity || 0;
+      if (p.already_in_cesta && qty > 0) {
+        return "+ 1 unidade: " + name + " (" + qty + " na cesta)";
+      }
+      return "Adquirir: " + name;
+    }
+
+    function productAcquireLabelAfter(data, p) {
+      const name = p.label || ("Produto #" + p.catalogo_produto_id);
+      const units = data.units_in_cesta || (p.cesta_quantity || 0) + 1;
+      return "✓ " + name + " (" + units + " na cesta)";
+    }
+
+    function appendProductActions(container, ui) {
+      const products = ui.products || [];
+      if (!products.length) return;
+
+      const bar = document.createElement("div");
+      bar.className = "product-actions";
+      const label = document.createElement("div");
+      label.className = "product-actions-label";
+      label.textContent = "Adquirir produtos sugeridos";
+      bar.appendChild(label);
+
+      products.forEach((p) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn-product-acquire" + (p.already_in_cesta ? " in-cesta" : "");
+        const name = p.label || ("Produto #" + p.catalogo_produto_id);
+        btn.textContent = productAcquireLabel(p);
+        btn.addEventListener("click", async () => {
+          btn.disabled = true;
+          try {
+            const data = await acquireProductViaApi(ui, p.catalogo_produto_id);
+            rawJsonEl.textContent = JSON.stringify(data, null, 2);
+            p.already_in_cesta = true;
+            p.cesta_quantity = data.units_in_cesta || ((p.cesta_quantity || 0) + 1);
+            btn.textContent = productAcquireLabelAfter(data, p);
+            btn.classList.add("in-cesta");
+            chatHistory.push({ role: "assistant", content: data.reply || "Produto adicionado à cesta." });
+            appendMessage("assistant", data.reply || "Produto adicionado à cesta.", "cesta · adquirido");
+          } catch (e) {
+            appendSystem("Erro ao adquirir: " + e.message);
+            btn.disabled = false;
+            btn.textContent = productAcquireLabel(p);
+          } finally {
+            btn.disabled = false;
+          }
+        });
+        bar.appendChild(btn);
+      });
+
+      container.appendChild(bar);
+    }
+
+    function resolveCreditUi(data) {
+      if (!data) return null;
+      if (data.credit_ui && data.credit_ui.show_confirm_button) {
+        return Object.assign({}, data.credit_ui);
+      }
+      const c = data.credit;
+      if (!c) return null;
+      if (c.credit_ui && c.credit_ui.show_confirm_button) {
+        return Object.assign({}, c.credit_ui);
+      }
+      if (c.credit_action === "awaiting_confirmation") {
+        const p = c.credit_pending || {};
+        return {
+          show_confirm_button: true,
+          show_cancel_button: true,
+          amount: p.amount,
+          cliente_id: p.cliente_id || parseInt(document.getElementById("cliente-id").value, 10) || 1,
+          session_id: p.session_id || data.session_id,
+          external_session_id: p.external_session_id || data.session_id,
+          confirm_token: p.token,
+        };
+      }
+      return null;
+    }
+
+    async function confirmCreditsViaApi(ui) {
+      const clienteId = ui.cliente_id || parseInt(document.getElementById("cliente-id").value, 10) || 1;
+      return apiFetch("/api/v1/chat/credits/confirm", {
+        cliente_id: clienteId,
+        amount: Number(ui.amount),
+        external_session_id: ui.external_session_id || sessionId,
+        session_id: ui.session_id || undefined,
+        confirm_token: ui.confirm_token || undefined,
+      });
+    }
+
+    async function cancelCreditsViaApi(ui) {
+      const clienteId = ui.cliente_id || parseInt(document.getElementById("cliente-id").value, 10) || 1;
+      return apiFetch("/api/v1/chat/credits/cancel", {
+        cliente_id: clienteId,
+        external_session_id: ui.external_session_id || sessionId,
+        session_id: ui.session_id || undefined,
+      });
+    }
+
+    function appendCreditActions(container, ui) {
+      const bar = document.createElement("div");
+      bar.className = "credit-actions";
+      const label = document.createElement("div");
+      label.className = "credit-actions-label";
+      label.textContent = "Confirmação de crédito";
+      bar.appendChild(label);
+
+      const amt = Number(ui.amount);
+      const amtLabel = Number.isFinite(amt) ? amt.toLocaleString("pt-BR") : String(ui.amount);
+
+      const btnOk = document.createElement("button");
+      btnOk.type = "button";
+      btnOk.className = "btn-credit-confirm";
+      btnOk.textContent = "Confirmar +" + amtLabel + " créditos";
+      btnOk.addEventListener("click", async () => {
+        btnOk.disabled = true;
+        btnCancel.disabled = true;
+        try {
+          const data = await confirmCreditsViaApi(ui);
+          rawJsonEl.textContent = JSON.stringify(data, null, 2);
+          bar.remove();
+          const reply = data.reply || "Créditos adicionados.";
+          chatHistory.push({ role: "assistant", content: reply });
+          appendMessage("assistant", reply, "credit_agent · confirmado");
+        } catch (e) {
+          appendSystem("Erro na confirmação: " + e.message);
+          btnOk.disabled = false;
+          btnCancel.disabled = false;
+        }
+      });
+
+      const btnCancel = document.createElement("button");
+      btnCancel.type = "button";
+      btnCancel.className = "btn-credit-cancel";
+      btnCancel.textContent = "Cancelar";
+      btnCancel.addEventListener("click", async () => {
+        btnOk.disabled = true;
+        btnCancel.disabled = true;
+        try {
+          const data = await cancelCreditsViaApi(ui);
+          rawJsonEl.textContent = JSON.stringify(data, null, 2);
+          bar.remove();
+          appendMessage("assistant", data.reply || "Operação cancelada.", "credit_agent · cancelado");
+        } catch (e) {
+          appendSystem("Erro ao cancelar: " + e.message);
+          btnOk.disabled = false;
+          btnCancel.disabled = false;
+        }
+      });
+
+      bar.appendChild(btnOk);
+      bar.appendChild(btnCancel);
+      container.appendChild(bar);
+    }
+
+    function appendMessage(role, text, meta, imageUrls, creditUi, productUi, docNames) {
       const el = document.createElement("div");
       el.className = "msg " + role;
       const textNode = document.createElement("div");
-      textNode.textContent = text;
+      textNode.textContent = formatReply(text);
       el.appendChild(textNode);
+      if (creditUi && creditUi.show_confirm_button) {
+        appendCreditActions(el, creditUi);
+      }
+      if (productUi && productUi.show_acquire_buttons) {
+        appendProductActions(el, productUi);
+      }
       if (imageUrls && imageUrls.length) {
         const wrap = document.createElement("div");
         wrap.className = "msg-images";
@@ -551,6 +965,18 @@
           im.src = url;
           im.alt = "anexo";
           wrap.appendChild(im);
+        });
+        el.appendChild(wrap);
+      }
+      if (docNames && docNames.length) {
+        const wrap = document.createElement("div");
+        wrap.className = "msg-docs";
+        docNames.forEach((name) => {
+          const tag = document.createElement("span");
+          tag.className = "doc-tag";
+          tag.textContent = name;
+          tag.title = name;
+          wrap.appendChild(tag);
         });
         el.appendChild(wrap);
       }
@@ -608,17 +1034,33 @@
     async function sendChat() {
       const text = document.getElementById("user-input").value.trim();
       const imagesToSend = pendingImages.slice();
-      if (!text && !imagesToSend.length) return;
+      const documentsToSend = pendingDocuments.slice();
+      if (!text && !imagesToSend.length && !documentsToSend.length) return;
 
       const btn = document.getElementById("btn-send");
       btn.disabled = true;
       const previewUrls = imagesToSend.map((i) => i.data_url);
-      appendMessage("user", text || "(imagem anexada)", null, previewUrls);
+      const docNames = documentsToSend.map((d) => d.filename);
+      let userLabel = text;
+      if (!userLabel) {
+        if (documentsToSend.length && imagesToSend.length) userLabel = "(anexos)";
+        else if (documentsToSend.length) userLabel = "(documento anexado)";
+        else userLabel = "(imagem anexada)";
+      }
+      appendMessage("user", userLabel, null, previewUrls, null, null, docNames);
       document.getElementById("user-input").value = "";
       pendingImages = [];
+      pendingDocuments = [];
       renderImagePreviews();
+      renderDocumentPreviews();
 
-      chatHistory.push({ role: "user", content: text || "[imagem]" });
+      const attachNote = [];
+      if (imagesToSend.length) attachNote.push("[imagem]");
+      if (documentsToSend.length) attachNote.push("[documentos: " + docNames.join(", ") + "]");
+      chatHistory.push({
+        role: "user",
+        content: (text ? text + " " : "") + attachNote.join(" ").trim() || "[anexo]",
+      });
 
       const coll = document.getElementById("rag-collection").value.trim();
       const clienteId = parseInt(document.getElementById("cliente-id").value, 10) || 1;
@@ -636,6 +1078,7 @@
       const key = openaiKey();
       if (key) body.openai_api_key = key;
       if (imagesToSend.length) body.images = imagesToSend;
+      if (documentsToSend.length) body.documents = documentsToSend;
 
       try {
         const data = await apiFetch("/api/v1/chat/completions", body);
@@ -654,7 +1097,17 @@
           const ok = data.image_validations.filter((v) => v.pertinent).length;
           meta.push("imagens: " + ok + "/" + data.image_validations.length + " pertinentes");
         }
-        appendMessage("assistant", reply, meta.join(" · "));
+        if (data.document_validations?.length) {
+          const ok = data.document_validations.filter((v) => v.pertinent && !v.rejected).length;
+          meta.push("docs: " + ok + "/" + data.document_validations.length + " extraídos");
+        }
+        const creditUi = resolveCreditUi(data);
+        if (creditUi) {
+          creditUi.external_session_id = creditUi.external_session_id || data.session_id || sessionId;
+          creditUi.session_id = creditUi.session_id || (data.credit && data.credit.credit_pending && data.credit.credit_pending.session_id);
+        }
+        const productUi = resolveProductUi(data);
+        appendMessage("assistant", reply, meta.join(" · "), null, creditUi, productUi);
       } catch (e) {
         appendSystem("Erro: " + e.message);
         rawJsonEl.textContent = JSON.stringify({ error: String(e.message) }, null, 2);
@@ -703,7 +1156,9 @@
     document.getElementById("btn-clear").addEventListener("click", () => {
       chatHistory = [];
       pendingImages = [];
+      pendingDocuments = [];
       renderImagePreviews();
+      renderDocumentPreviews();
       sessionId = "playground-" + Math.random().toString(36).slice(2, 10);
       messagesEl.innerHTML = "";
       appendSystem("Histórico limpo. Nova sessão: " + sessionId);

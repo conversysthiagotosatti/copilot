@@ -1,0 +1,21 @@
+{
+  "title": "Judge Hallucination Metrics",
+  "uid": "judge-hallucination",
+  "tags": ["judge", "hallucination"],
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Hallucination risk (avg)",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [{"expr": "avg(rate(cloud_copilot_judge_hallucination_risk_sum[5m]) / rate(cloud_copilot_judge_hallucination_risk_count[5m]))"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Groundedness score",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [{"expr": "avg(rate(cloud_copilot_judge_groundedness_score_sum[5m]) / rate(cloud_copilot_judge_groundedness_score_count[5m]))"}]
+    }
+  ]
+}

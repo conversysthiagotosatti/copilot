@@ -74,3 +74,21 @@ class RAGIngestRequest(BaseModel):
     chunk_strategy: Literal["semantic", "context", "fixed"] = Field(default="semantic")
     max_chunk_chars: int = Field(default=900, ge=200, le=8000)
     chunk_overlap: int = Field(default=80, ge=0, le=500)
+
+
+class RAGIngestJsonRequest(BaseModel):
+    """Registro JSON do sistema: convertido em texto e indexado no RAG."""
+
+    tenant_id: UUID
+    document_id: str = Field(min_length=1)
+    cliente_id: int = Field(ge=1, description="ID do cliente Conversys (filtro e metadados).")
+    module: str = Field(min_length=1, description="cloud | marketplace | both")
+    payload: Any = Field(description="Corpo JSON do registro gerado pelo sistema (objeto ou lista).")
+    titulo: str | None = Field(default=None, max_length=255)
+    record_id: str | None = Field(default=None, max_length=128)
+    collection: str | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    openai_api_key: str | None = Field(default=None, min_length=8, max_length=512)
+    chunk_strategy: Literal["semantic", "context", "fixed"] = Field(default="context")
+    max_chunk_chars: int = Field(default=900, ge=200, le=8000)
+    chunk_overlap: int = Field(default=80, ge=0, le=500)

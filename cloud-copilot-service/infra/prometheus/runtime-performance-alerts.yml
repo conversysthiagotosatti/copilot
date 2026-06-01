@@ -1,0 +1,36 @@
+groups:
+  - name: conversys_runtime_performance
+    rules:
+      - alert: RuntimeRAGLatencyHigh
+        expr: histogram_quantile(0.95, sum(rate(cloud_copilot_rag_pipeline_latency_seconds_bucket[5m])) by (le)) > 5
+        for: 10m
+        labels:
+          severity: high
+        annotations:
+          summary: "RAG pipeline P95 > 5s"
+
+      - alert: RuntimeJudgeLatencyHigh
+        expr: histogram_quantile(0.95, sum(rate(cloud_copilot_runtime_judge_fast_latency_seconds_bucket[5m])) by (le)) > 3
+        for: 10m
+        labels:
+          severity: high
+        annotations:
+          summary: "Fast Judge P95 > 3s"
+
+      - alert: RuntimeChatLatencyHigh
+        expr: histogram_quantile(0.95, sum(rate(cloud_copilot_chat_latency_seconds_bucket[5m])) by (le)) > 10
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "End-to-end chat P95 > 10s"
+
+      - alert: RuntimePerfCacheHitLow
+        expr: |
+          sum(rate(cloud_copilot_runtime_perf_cache_operations_total{result="hit"}[15m]))
+          / clamp_min(sum(rate(cloud_copilot_runtime_perf_cache_operations_total[15m])), 0.001) < 0.5
+        for: 20m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Performance cache hit rate below 50%"

@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from app.schemas.chat_documents import ChatDocumentInput, ChatDocumentValidation
 from app.schemas.chat_images import ChatImageInput, ChatImageValidation
 
 
@@ -35,6 +36,10 @@ class ChatRequest(BaseModel):
         default_factory=list,
         description="Imagens coladas/anexadas (validadas para contexto cloud/marketplace).",
     )
+    documents: list[ChatDocumentInput] = Field(
+        default_factory=list,
+        description="PDF, Word, TXT, Markdown — texto extraído e enviado ao prompt.",
+    )
 
 
 class ChatResponse(BaseModel):
@@ -52,6 +57,23 @@ class ChatResponse(BaseModel):
         description="Intent layer routing decision (intent, requires_rag, security_risk, …)",
     )
     image_validations: list[ChatImageValidation] = Field(default_factory=list)
+    document_validations: list[ChatDocumentValidation] = Field(default_factory=list)
+    credit: dict[str, Any] | None = Field(
+        default=None,
+        description="Fluxo do agente de crédito (confirmação, resultado, UI).",
+    )
+    credit_ui: dict[str, Any] | None = Field(
+        default=None,
+        description="Botões de confirmação/cancelamento de crédito (quando pendente).",
+    )
+    product_ui: dict[str, Any] | None = Field(
+        default=None,
+        description="Botões para adquirir produtos sugeridos (adiciona à cesta do cliente).",
+    )
+    judge: dict[str, Any] | None = Field(
+        default=None,
+        description="Resultado da Judge Layer (governança, groundedness, security, decisão).",
+    )
 
 
 class ChatCompletionChunk(BaseModel):

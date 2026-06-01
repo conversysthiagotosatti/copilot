@@ -140,6 +140,7 @@ async def pipeline_latency_from_telemetry(
     since: datetime,
     until: datetime | None = None,
     period_label: str = "",
+    consultation_limit: int | None = None,
 ) -> "PipelineLatencyBlock":
     from app.models.schemas import PipelineLatencyBlock, PipelinePhaseMetric
 
@@ -156,11 +157,16 @@ async def pipeline_latency_from_telemetry(
     if until is not None:
         base_filters = (*base_filters, TelemetryEventORM.created_at <= until)
 
-    rows = (
-        await db.execute(
-            select(lat_e2e, lat_legacy, lat_rag, lat_llm).where(*base_filters).limit(8000)
-        )
-    ).all()
+    stmt = (
+        select(lat_e2e, lat_legacy, lat_rag, lat_llm)
+        .where(*base_filters)
+        .order_by(TelemetryEventORM.created_at.desc())
+    )
+    if consultation_limit is not None and consultation_limit > 0:
+        stmt = stmt.limit(consultation_limit)
+    else:
+        stmt = stmt.limit(8000)
+    rows = (await db.execute(stmt)).all()
 
     rag_vals: list[float] = []
     llm_vals: list[float] = []

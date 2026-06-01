@@ -1,0 +1,114 @@
+{
+  "title": "Enterprise AI Runtime Governance (RAG)",
+  "uid": "rag-runtime-governance",
+  "tags": ["rag", "governance", "grounding", "judge"],
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "timezone": "browser",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "1. Retrieval Sources",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [
+        {
+          "expr": "sum by (source) (rate(cloud_copilot_rag_governance_source_distribution_total[5m]))",
+          "legendFormat": "{{source}}"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "2. Grounding Capable Chunks",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum(rate(cloud_copilot_rag_governance_grounding_capable_ratio_bucket[5m])) by (le))"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "percentunit", "max": 1, "min": 0}}
+    },
+    {
+      "type": "timeseries",
+      "title": "3. Generated Content Usage",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_rag_governance_generated_content_ratio_bucket[5m])) by (le))"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "percentunit"}}
+    },
+    {
+      "type": "timeseries",
+      "title": "4. Hallucination Rate (Judge)",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [
+        {
+          "expr": "avg(rate(cloud_copilot_judge_hallucination_risk_sum[5m]) / clamp_min(rate(cloud_copilot_judge_hallucination_risk_count[5m]), 0.001))"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "5. Unsupported Claims (proxy: low groundedness)",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+      "targets": [
+        {
+          "expr": "1 - (avg(rate(cloud_copilot_judge_groundedness_score_sum[5m]) / clamp_min(rate(cloud_copilot_judge_groundedness_score_count[5m]), 0.001)))"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "6. Retrieval Quality",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum(rate(cloud_copilot_rag_governance_retrieval_quality_bucket[5m])) by (le))"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "7. Chunk Authority",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 24},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum(rate(cloud_copilot_rag_governance_authority_avg_bucket[5m])) by (le))"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "8. RAG Usage %",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 24},
+      "targets": [
+        {
+          "expr": "sum(rate(cloud_copilot_rag_chunks_returned_sum[5m])) / clamp_min(sum(rate(cloud_copilot_chat_requests_total{outcome=\"success\"}[5m])), 0.001)"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "9. Semantic Similarity",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 32},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum(rate(cloud_copilot_rag_governance_semantic_overlap_bucket[5m])) by (le))"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "10. Judge Decisions",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 32},
+      "targets": [
+        {
+          "expr": "sum by (decision) (rate(cloud_copilot_judge_decisions_total[5m]))",
+          "legendFormat": "{{decision}}"
+        }
+      ]
+    }
+  ]
+}

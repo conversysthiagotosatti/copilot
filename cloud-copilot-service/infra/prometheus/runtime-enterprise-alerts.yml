@@ -1,0 +1,44 @@
+groups:
+  - name: conversys_runtime_enterprise
+    rules:
+      - alert: RuntimeLLMLatencyHigh
+        expr: histogram_quantile(0.95, sum(rate(cloud_copilot_llm_latency_seconds_bucket[5m])) by (le)) > 15
+        for: 10m
+        labels:
+          severity: high
+        annotations:
+          summary: "LLM P95 latency > 15s"
+
+      - alert: RuntimeJudgeFastLatencyHigh
+        expr: histogram_quantile(0.95, sum(rate(cloud_copilot_runtime_judge_fast_latency_seconds_bucket[5m])) by (le)) > 5
+        for: 10m
+        labels:
+          severity: high
+        annotations:
+          summary: "Fast Judge P95 > 5s (target <2s deep async)"
+
+      - alert: RuntimeGroundednessLow
+        expr: avg(rate(cloud_copilot_judge_groundedness_score_sum[10m]) / clamp_min(rate(cloud_copilot_judge_groundedness_score_count[10m]), 0.001)) < 0.7
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Groundedness below 70%"
+
+      - alert: RuntimeHallucinationHigh
+        expr: avg(rate(cloud_copilot_judge_hallucination_risk_sum[10m]) / clamp_min(rate(cloud_copilot_judge_hallucination_risk_count[10m]), 0.001)) > 0.2
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Hallucination risk above 20%"
+
+      - alert: RuntimeRetrievalCacheHitLow
+        expr: |
+          sum(rate(cloud_copilot_retrieval_cache_operations_total{result="hit"}[15m]))
+          / clamp_min(sum(rate(cloud_copilot_retrieval_cache_operations_total[15m])), 0.001) < 0.5
+        for: 20m
+        labels:
+          severity: high
+        annotations:
+          summary: "Retrieval cache hit rate below 50%"

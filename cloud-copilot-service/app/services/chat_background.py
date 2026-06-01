@@ -32,6 +32,8 @@ async def finalize_chat_turn(
     llm_latency_ms: int | None = None,
     llm_context: str | None = None,
     user_images: list[dict] | None = None,
+    user_documents: list[dict] | None = None,
+    rag_composition: dict[str, Any] | None = None,
     settings: Settings | None = None,
 ) -> None:
     s = settings or get_settings()
@@ -51,6 +53,8 @@ async def finalize_chat_turn(
             total_tokens=total_tokens,
             llm_context=llm_context,
             user_images=user_images,
+            user_documents=user_documents,
+            rag_composition=rag_composition,
         )
     except Exception as exc:
         logger.warning("chat_persistence_background_failed", error=str(exc))

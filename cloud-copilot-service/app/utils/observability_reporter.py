@@ -14,17 +14,38 @@ from app.schemas.chat import ChatRequest
 logger = get_logger(__name__)
 
 
-def _observability_tenant_id(req: ChatRequest, settings: Settings) -> str:
-    raw = req.metadata.get("cliente_id")
+def resolve_observability_tenant_id(
+    *,
+    tenant_id: str | None = None,
+    metadata: dict | None = None,
+    settings: Settings | None = None,
+) -> str:
+    """ID de tenant usado no AI Observability (normalmente cliente_id numérico)."""
+    s = settings or get_settings()
+    meta = metadata or {}
+    raw = meta.get("cliente_id")
     if raw is not None:
         try:
             return str(int(raw))
         except (TypeError, ValueError):
             pass
-    default = getattr(settings, "default_cliente_id", None)
+    default = getattr(s, "default_cliente_id", None)
     if default is not None:
         return str(int(default))
-    return str(req.tenant_id)
+    if tenant_id:
+        try:
+            return str(int(tenant_id))
+        except (TypeError, ValueError):
+            return str(tenant_id)
+    return "1"
+
+
+def _observability_tenant_id(req: ChatRequest, settings: Settings) -> str:
+    return resolve_observability_tenant_id(
+        tenant_id=str(req.tenant_id),
+        metadata=req.metadata,
+        settings=settings,
+    )
 
 
 async def report_chat_to_observability(
@@ -79,3 +100,61 @@ async def report_chat_to_observability(
             await client.post(f"{base}/api/v1/telemetry/llm", json=body, headers=headers)
     except Exception as exc:
         logger.warning("observability_report_failed", error=str(exc))
+
+
+async def report_agent_execution(
+    *,
+    tenant_id: str,
+    trace_id: str,
+    agent: str,
+    action: str = "run",
+    latency_ms: int | float,
+    success: bool = True,
+    outcome: str | None = None,
+    service: str = "cloud-copilot",
+    workflow_id: str | None = None,
+    session_id: str | None = None,
+    user_id: str | None = None,
+    amount: float | None = None,
+    cliente_id: int | None = None,
+    reply_preview: str | None = None,
+    error: str | None = None,
+    metadata: dict[str, Any] | None = None,
+    settings: Settings | None = None,
+) -> None:
+    """Reporta execução de agente (credit_agent, nós LangGraph, etc.) ao AI Observability."""
+    s = settings or get_settings()
+    if not getattr(s, "observability_enabled", True):
+        return
+    base = (getattr(s, "observability_base_url", None) or "http://127.0.0.1:8030").rstrip("/")
+    tid = str(tenant_id)
+    body: dict[str, Any] = {
+        "tenant_id": tid,
+        "trace_id": trace_id or f"agent-{uuid.uuid4().hex[:12]}",
+        "agent": agent,
+        "action": action,
+        "latency_ms": float(latency_ms),
+        "success": success,
+        "outcome": outcome,
+        "service": service,
+        "workflow_id": workflow_id,
+        "session_id": session_id,
+        "user_id": user_id,
+        "amount": amount,
+        "cliente_id": cliente_id,
+        "reply_preview": (reply_preview or "")[:500] if reply_preview else None,
+        "error": (error or "")[:500] if error else None,
+        "metadata": metadata or {},
+    }
+    headers = {
+        "X-Tenant-ID": tid,
+        "X-Trace-ID": body["trace_id"],
+        "Content-Type": "application/json",
+    }
+    if session_id:
+        headers["X-Session-ID"] = str(session_id)
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            await client.post(f"{base}/api/v1/telemetry/agents", json=body, headers=headers)
+    except Exception as exc:
+        logger.warning("observability_agent_report_failed", agent=agent, error=str(exc))

@@ -132,6 +132,8 @@ async def record_chat_turn(
     engine: str = "openai",
     llm_context: str | None = None,
     user_images: list[dict] | None = None,
+    user_documents: list[dict] | None = None,
+    rag_composition: dict[str, Any] | None = None,
 ) -> None:
     prompt_tokens, completion_tokens, total_tokens = _normalize_usage(
         prompt_tokens, completion_tokens, total_tokens
@@ -163,6 +165,8 @@ async def record_chat_turn(
             user_id=user_id,
             llm_context=llm_context,
             user_images=user_images,
+            user_documents=user_documents,
+            rag_composition=rag_composition,
         )
 
     if not chat_persistence_enabled():
@@ -209,6 +213,8 @@ async def record_chat_turn(
                 "gated_reason": gated_reason,
                 "citations": citations or [],
             }
+            if rag_composition:
+                asst_meta["rag_composition"] = rag_composition
             if prompt_tokens is not None or completion_tokens is not None:
                 asst_meta["usage"] = {
                     "prompt_tokens": prompt_tokens,
@@ -316,6 +322,8 @@ async def _mirror_to_marketplace(
     user_id: str | None,
     llm_context: str | None = None,
     user_images: list[dict] | None = None,
+    user_documents: list[dict] | None = None,
+    rag_composition: dict[str, Any] | None = None,
 ) -> None:
     if cliente_id is None:
         logger.debug("marketplace_chat_persist_skipped", reason="no_cliente_id")
@@ -356,7 +364,10 @@ async def _mirror_to_marketplace(
         "llm_context": (llm_context or "")[:500000],
         "metadata": {k: v for k, v in req.metadata.items() if k != "openai_api_key"},
         "user_images": user_images or [],
+        "user_documents": user_documents or [],
     }
+    if rag_composition:
+        payload["rag_composition"] = rag_composition
     try:
         import httpx
 

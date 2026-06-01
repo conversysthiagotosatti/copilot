@@ -1,0 +1,20 @@
+groups:
+  - name: conversys_controlled_reasoning
+    rules:
+      - alert: ControlledHardClaimBlockSpike
+        expr: sum(rate(cloud_copilot_controlled_strict_blocks_total{type="architecture"}[15m])) > 2
+        for: 20m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated strict blocks on architecture responses — review hard-claim patterns"
+
+      - alert: ControlledHighTierHallucination
+        expr: |
+          sum(rate(cloud_copilot_judge_decisions_total{decision="blocked"}[10m]))
+          / clamp_min(sum(rate(cloud_copilot_judge_decisions_total[10m])), 0.001) > 0.5
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Judge block rate > 50% — check invented metrics/specs alerts separately"

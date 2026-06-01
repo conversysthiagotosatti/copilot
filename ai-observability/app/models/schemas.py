@@ -73,6 +73,25 @@ class WorkflowMetricsIngest(BaseModel):
     retries: int = 0
 
 
+class AgentMetricsIngest(BaseModel):
+    tenant_id: str
+    trace_id: str
+    agent: str
+    action: str = "run"
+    latency_ms: float
+    success: bool = True
+    outcome: str | None = None
+    service: str = "cloud-copilot"
+    workflow_id: str | None = None
+    session_id: str | None = None
+    user_id: str | None = None
+    amount: float | None = None
+    cliente_id: int | None = None
+    reply_preview: str | None = None
+    error: str | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
 class SecurityScanRequest(BaseModel):
     tenant_id: str
     trace_id: str
@@ -164,6 +183,42 @@ class LatencyMetricsBlock(BaseModel):
     rag: LatencyPercentiles = Field(default_factory=LatencyPercentiles)
     tool: LatencyPercentiles = Field(default_factory=LatencyPercentiles)
     workflow: LatencyPercentiles = Field(default_factory=LatencyPercentiles)
+    judge: LatencyPercentiles = Field(default_factory=LatencyPercentiles)
+    agents: dict[str, LatencyPercentiles] = Field(default_factory=dict)
+
+
+class JudgeRecentRow(BaseModel):
+    created_at: datetime
+    trace_id: str
+    event_type: str
+    final_score: float | None = None
+    hallucination_risk: float | None = None
+    groundedness_score: float | None = None
+    blocked: bool = False
+    approved: bool = True
+    escalated: bool = False
+    risk_level: str = "low"
+    latency_ms: float | None = None
+    preview: str | None = None
+
+
+class JudgeMetricsBlock(BaseModel):
+    """LLM-as-Judge governance aggregates for the live dashboard."""
+
+    executions_total: int = 0
+    approvals_total: int = 0
+    blocks_total: int = 0
+    escalations_total: int = 0
+    block_rate: float = 0.0
+    avg_final_score: float = 0.0
+    avg_groundedness_score: float = 0.0
+    avg_hallucination_risk: float = 0.0
+    avg_latency_ms: float = 0.0
+    tenant_violations: int = 0
+    workflow_loops_detected: int = 0
+    rag_usage_percent: float = 0.0
+    retrieval_quality: float = 0.0
+    recent: list[JudgeRecentRow] = Field(default_factory=list)
 
 
 class PipelinePhaseMetric(BaseModel):
@@ -197,6 +252,10 @@ class LiveDashboardResponse(BaseModel):
     events_last_hour: int
     events_last_24h: int
     llm_completions_1h: int
+    agent_executions_1h: int = 0
+    judge_executions_period: int = 0
+    judge_metrics: JudgeMetricsBlock = Field(default_factory=JudgeMetricsBlock)
+    judge_timings: list[EventTimingPoint] = Field(default_factory=list)
     input_tokens_1h: int
     output_tokens_1h: int
     rag_retrievals_1h: int

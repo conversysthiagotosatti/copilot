@@ -1,0 +1,79 @@
+{
+  "title": "Runtime Enterprise Optimization",
+  "uid": "runtime-enterprise-optimization",
+  "tags": ["runtime", "optimization", "rag", "judge"],
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "1. Context Compression Ratio",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [{"expr": "histogram_quantile(0.5, sum(rate(cloud_copilot_runtime_context_compression_ratio_bucket[5m])) by (le))"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "2. Retrieval Cache Hit Rate",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [{"expr": "sum(rate(cloud_copilot_retrieval_cache_operations_total{result=\"hit\"}[5m])) / clamp_min(sum(rate(cloud_copilot_retrieval_cache_operations_total[5m])), 0.001)"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "3. Embedding / RAG Cache (layer hits)",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [{"expr": "sum by (layer) (rate(cloud_copilot_cache_layer_hits_total[5m]))"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "4. Top-K Retrieve / LLM",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [
+        {"expr": "histogram_quantile(0.5, sum(rate(cloud_copilot_runtime_top_k_retrieve_bucket[5m])) by (le))", "legendFormat": "retrieve_k"},
+        {"expr": "histogram_quantile(0.5, sum(rate(cloud_copilot_runtime_top_k_llm_bucket[5m])) by (le))", "legendFormat": "llm_k"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "5. Regeneration Events",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+      "targets": [{"expr": "sum by (reason) (rate(cloud_copilot_runtime_regeneration_events_total[5m]))"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "6. Semantic Dedup Removed",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+      "targets": [{"expr": "rate(cloud_copilot_runtime_semantic_dedup_chunks_removed_total[5m])"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "7. Token Reduction",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 24},
+      "targets": [{"expr": "histogram_quantile(0.5, sum(rate(cloud_copilot_runtime_token_reduction_ratio_bucket[5m])) by (le))"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "8. Judge Fast / Async / LLM Latency P95",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 24},
+      "targets": [
+        {"expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_runtime_judge_fast_latency_seconds_bucket[5m])) by (le))", "legendFormat": "judge_fast"},
+        {"expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_runtime_judge_async_latency_seconds_bucket[5m])) by (le))", "legendFormat": "judge_deep_async"},
+        {"expr": "histogram_quantile(0.95, sum(rate(cloud_copilot_llm_latency_seconds_bucket[5m])) by (le))", "legendFormat": "llm"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "9. Semantic Dedup Ratio",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 32},
+      "targets": [{"expr": "histogram_quantile(0.5, sum(rate(cloud_copilot_runtime_semantic_deduplication_ratio_bucket[5m])) by (le))"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "10. Runtime Cache Ops (retrieval + embedding)",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 32},
+      "targets": [
+        {"expr": "sum by (result) (rate(cloud_copilot_runtime_retrieval_cache_operations_total[5m]))", "legendFormat": "retrieval {{result}}"},
+        {"expr": "sum by (result) (rate(cloud_copilot_runtime_embedding_cache_operations_total[5m]))", "legendFormat": "embedding {{result}}"}
+      ]
+    }
+  ]
+}

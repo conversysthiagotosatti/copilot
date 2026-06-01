@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Integração JSON → RAG — Copilot</title>
+  <style>
+    :root {
+      --navy: #0f2744;
+      --navy-light: #1a3d5c;
+      --accent: #3d8bfd;
+      --bg: #f0f2f5;
+      --card: #fff;
+      --text: #1a2433;
+      --muted: #6b7c93;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --err: #dc2626;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+    aside { width: 240px; background: var(--navy); color: #e8eef7; padding: 1.25rem 0; flex-shrink: 0; }
+    aside .brand { padding: 0 1.25rem 1rem; font-size: 0.7rem; letter-spacing: 0.12em; opacity: 0.7; }
+    aside nav a { display: block; padding: 0.65rem 1.25rem; color: #b8c9de; text-decoration: none; font-size: 0.9rem; }
+    aside nav a:hover { background: var(--navy-light); color: #fff; }
+    aside nav a.active { background: var(--accent); color: #fff; font-weight: 600; }
+    main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    header { background: var(--card); border-bottom: 1px solid var(--border); padding: 0.75rem 1.5rem; }
+    header h1 { margin: 0; font-size: 1.1rem; }
+    header p { margin: 0.35rem 0 0; font-size: 0.85rem; color: var(--muted); }
+    .content { padding: 1.25rem 1.5rem 2rem; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; }
+    .card h2 { margin: 0 0 0.75rem; font-size: 0.95rem; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.35rem; }
+    select, input[type="text"], input[type="number"], textarea {
+      width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 0.9rem; margin-bottom: 0.75rem;
+    }
+    textarea.mono { font-family: ui-monospace, Consolas, monospace; font-size: 0.82rem; min-height: 160px; resize: vertical; }
+    .row { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1rem; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+    .kpi { background: #f8fafc; border-radius: 8px; padding: 0.75rem; border: 1px solid var(--border); }
+    .kpi label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.04em; margin: 0; }
+    .kpi .val { font-size: 1.35rem; font-weight: 700; color: var(--navy); margin-top: 0.2rem; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 1rem; }
+    button {
+      padding: 0.55rem 1rem; border-radius: 8px; font-size: 0.88rem; cursor: pointer; border: 1px solid var(--border);
+      background: var(--card);
+    }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+    button.primary:hover { filter: brightness(1.05); }
+    button.primary:disabled { opacity: 0.6; cursor: wait; }
+    button.sync { background: #0f2744; color: #fff; border-color: #0f2744; font-weight: 600; }
+    button.sync:hover { filter: brightness(1.08); }
+    button.sync:disabled { opacity: 0.6; cursor: wait; }
+    button.reprocess { background: #b45309; color: #fff; border-color: #b45309; font-weight: 600; }
+    button.reprocess:hover { filter: brightness(1.06); }
+    button.reprocess:disabled { opacity: 0.6; cursor: wait; }
+    #reprocessResultsBox { display: none; margin-top: 1rem; }
+    #reprocessResultsBox.visible { display: block; }
+    .check-inline { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .check-inline input { width: auto; margin: 0; }
+    .check-inline label { margin: 0; color: var(--text); font-size: 0.88rem; }
+    #tablesPreviewBox, #syncResultsBox { display: none; margin-top: 1rem; }
+    #tablesPreviewBox.visible, #syncResultsBox.visible { display: block; }
+    #tablesPreviewBox table, #syncResultsBox table { font-size: 0.8rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 500; font-size: 0.75rem; }
+    .badge {
+      display: inline-block; font-size: 0.7rem; padding: 0.12rem 0.45rem; border-radius: 999px; font-weight: 600;
+    }
+    .badge.indexed { background: #dcfce7; color: var(--ok); }
+    .badge.failed { background: #fee2e2; color: var(--err); }
+    .badge.pending, .badge.processing { background: #fef3c7; color: var(--warn); }
+    .badge.purged { background: #e2e8f0; color: var(--muted); }
+    .msg { padding: 0.65rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.88rem; display: none; }
+    .msg.ok { display: block; background: #dcfce7; color: #166534; }
+    .msg.err { display: block; background: #fee2e2; color: #991b1b; }
+    .msg.info { display: block; background: #e0f2fe; color: #0369a1; }
+    .err-cell { color: var(--err); font-size: 0.78rem; max-width: 220px; }
+    a { color: var(--accent); }
+    .hint { font-size: 0.78rem; color: var(--muted); margin: 0 0 0.75rem; }
+    .empty { color: var(--muted); padding: 1rem 0; }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">COPILOT</div>
+    <nav>
+      <a href="/marketplace/dashboard/">Dashboard FinOps</a>
+      <a href="/copilot/llm-config/">Configuração LLM</a>
+      <a href="/copilot/rag-json/" class="active">Integração JSON → RAG</a>
+      <a href="/playground/">Playground</a>
+      <a href="/admin/cloud_marketplace_copilot/copilotragdocument/">Documentos RAG (admin)</a>
+    </nav>
+  </aside>
+  <main>
+    <header>
+      <h1>Integração de registros JSON no RAG</h1>
+      <p>Registros gerados pelo sistema viram arquivo <code>.json</code>, são gravados em Documentos RAG e indexados no Qdrant (cloud-copilot 8020).</p>
+    </header>
+    <div class="content">
+      <div id="statusMsg" class="msg" role="status"></div>
+
+      <div class="card">
+        <h2>Filtros</h2>
+        <form id="filterForm" method="get" action="/copilot/rag-json/">
+          <div class="row">
+            <div>
+              <label for="filterCliente">Cliente</label>
+              <select id="filterCliente" name="cliente_id">
+                {% for c in clientes %}
+                <option value="{{ c.id }}" {% if c.id == selected_cliente_id %}selected{% endif %}>{{ c.nome }}</option>
+                {% empty %}
+                <option value="{{ selected_cliente_id }}">Cliente {{ selected_cliente_id }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label for="filterModulo">Módulo</label>
+              <select id="filterModulo" name="modulo">
+                <option value="">Todos</option>
+                {% for val, label in modulos %}
+                <option value="{{ val }}" {% if val == selected_modulo %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label for="filterSource">Origem</label>
+              <select id="filterSource" name="source_type">
+                <option value="">Todos (arquivo + JSON)</option>
+                {% for val, label in source_types %}
+                <option value="{{ val }}" {% if val == selected_source_type %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <button type="submit">Atualizar lista</button>
+          <button type="button" id="btnRefresh">Recarregar via API</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Reprocessar base RAG completa</h2>
+        <p class="hint">
+          Remove os vetores antigos no Qdrant e reindexa <strong>todos os documentos RAG ativos</strong> do cliente
+          com o pipeline premium (chunking semântico, parent/child, contextual retrieval).
+          Por padrão também re-sincroniza as tabelas Cloud/Marketplace do monólito. Pode levar vários minutos.
+        </p>
+        <div class="check-inline">
+          <input type="checkbox" id="reprocessIncludeMonolith" checked />
+          <label for="reprocessIncludeMonolith">Incluir tabelas monólito + contexto</label>
+        </div>
+        <div class="check-inline">
+          <input type="checkbox" id="reprocessOnlyFailed" />
+          <label for="reprocessOnlyFailed">Somente documentos com falha</label>
+        </div>
+        <div class="toolbar">
+          <button type="button" class="reprocess" id="btnReprocessAll">Reprocessar toda a base RAG</button>
+        </div>
+        <div id="reprocessResultsBox">
+          <p class="hint"><strong>Resultado do reprocessamento</strong></p>
+          <table>
+            <thead>
+              <tr><th>Doc ID</th><th>Título</th><th>Status</th><th>Chunks</th><th>Detalhe</th></tr>
+            </thead>
+            <tbody id="reprocessResultsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="kpis" id="kpiRow">
+        <div class="kpi"><label>Total</label><div class="val" id="kpiTotal">{{ integrations.summary.total }}</div></div>
+        <div class="kpi"><label>Indexados</label><div class="val" id="kpiIndexed">{{ integrations.summary.indexed }}</div></div>
+        <div class="kpi"><label>Falhas</label><div class="val" id="kpiFailed">{{ integrations.summary.failed }}</div></div>
+        <div class="kpi"><label>Pendentes</label><div class="val" id="kpiPending">{{ integrations.summary.pending }}</div></div>
+      </div>
+
+      <div class="card">
+        <h2>Tabelas Cloud / Marketplace (monólito)</h2>
+        <p class="hint">
+          Busca registros no Postgres do ambiente-conversys (<code>conversys_apps</code>):
+          VMs, projetos, catálogo, cesta, movimentações, etc. Cada tabela vira um documento JSON indexado no Qdrant.
+          Requer <code>CONVERSYS_APPS_DATABASE_URL</code> no .env e cloud-copilot (8020) ativo.
+        </p>
+        <div class="check-inline">
+          <input type="checkbox" id="syncIncludeContexto" checked />
+          <label for="syncIncludeContexto">Incluir textos de contexto (CopilotContextoTexto)</label>
+        </div>
+        <div class="toolbar">
+          <button type="button" class="sync" id="btnSyncTables">Buscar tabelas e indexar no RAG</button>
+          <button type="button" id="btnPreviewTables">Ver tabelas disponíveis</button>
+        </div>
+        <div id="tablesPreviewBox">
+          <p class="hint" id="tablesPreviewNote"></p>
+          <table>
+            <thead>
+              <tr><th>Escopo</th><th>Tabela</th><th>Registros</th><th>Módulo RAG</th></tr>
+            </thead>
+            <tbody id="tablesPreviewBody"></tbody>
+          </table>
+        </div>
+        <div id="syncResultsBox">
+          <p class="hint"><strong>Resultado da indexação</strong></p>
+          <table>
+            <thead>
+              <tr><th>Escopo</th><th>Tabela</th><th>Status</th><th>Linhas</th><th>Chunks</th><th>Detalhe</th></tr>
+            </thead>
+            <tbody id="syncResultsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Nova integração</h2>
+        <p class="hint">Informe <strong>cliente_id</strong>, <strong>módulo</strong> e o JSON do registro. O mesmo <code>record_id</code> atualiza o documento existente.</p>
+        <form id="integrateForm">
+          <div class="row">
+            <div>
+              <label for="intCliente">Cliente ID *</label>
+              <input type="number" id="intCliente" name="cliente_id" min="1" value="{{ selected_cliente_id }}" required />
+            </div>
+            <div>
+              <label for="intModulo">Módulo *</label>
+              <select id="intModulo" name="modulo" required>
+                {% for val, label in modulos %}
+                <option value="{{ val }}" {% if val == selected_modulo or not selected_modulo and val == "both" %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label for="intRecordId">ID do registro</label>
+              <input type="text" id="intRecordId" name="record_id" placeholder="ex. pedido-99281" />
+            </div>
+            <div>
+              <label for="intTitulo">Título</label>
+              <input type="text" id="intTitulo" name="titulo" placeholder="Título no RAG" />
+            </div>
+          </div>
+          <label for="intPayload">Payload JSON *</label>
+          <textarea id="intPayload" class="mono" name="payload" required placeholder='{"id": 1, "tipo": "exemplo"}'></textarea>
+          <div class="toolbar">
+            <button type="button" class="primary" id="btnIntegrate">Integrar no RAG</button>
+            <button type="button" id="btnSample">Preencher exemplo</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Documentos RAG do cliente</h2>
+        <p class="hint">Lista uploads (arquivo) e registros JSON integrados pelo sistema.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Título</th>
+                <th>Origem</th>
+                <th>Registro</th>
+                <th>Módulo</th>
+                <th>Status</th>
+                <th>Chunks</th>
+                <th>Atualizado</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="recordsBody">
+              {% for r in integrations.rows %}
+              <tr data-doc-id="{{ r.id }}">
+                <td>{{ r.id }}</td>
+                <td>{{ r.titulo }}</td>
+                <td>{{ r.source_type_label }}</td>
+                <td><code>{{ r.source_record_id|default:"—" }}</code></td>
+                <td>{{ r.modulo_label }}</td>
+                <td><span class="badge {{ r.status }}">{{ r.status_label }}</span></td>
+                <td>{{ r.chunks_count }}</td>
+                <td>{{ r.updated_at|default:"—" }}</td>
+                <td>
+                  <a href="{{ r.admin_url }}" target="_blank">Admin</a>
+                  {% if r.error_message %}
+                  <div class="err-cell" title="{{ r.error_message }}">{{ r.error_message|truncatechars:60 }}</div>
+                  {% endif %}
+                </td>
+              </tr>
+              {% empty %}
+              <tr id="emptyRow"><td colspan="9" class="empty">Nenhum documento RAG para os filtros selecionados.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script>
+    const statusEl = document.getElementById("statusMsg");
+    const btnIntegrate = document.getElementById("btnIntegrate");
+    const btnRefresh = document.getElementById("btnRefresh");
+    const btnSample = document.getElementById("btnSample");
+    const btnReprocessAll = document.getElementById("btnReprocessAll");
+    const btnSyncTables = document.getElementById("btnSyncTables");
+    const btnPreviewTables = document.getElementById("btnPreviewTables");
+    const recordsBody = document.getElementById("recordsBody");
+
+    function showMsg(text, kind, html) {
+      if (html) statusEl.innerHTML = text;
+      else statusEl.textContent = text;
+      statusEl.className = "msg " + (kind || "info");
+    }
+
+    function getFilters() {
+      const clienteId = document.getElementById("filterCliente")?.value
+        || document.getElementById("intCliente")?.value
+        || "{{ selected_cliente_id }}";
+      const modulo = document.getElementById("filterModulo")?.value || "";
+      const sourceType = document.getElementById("filterSource")?.value || "";
+      return { clienteId, modulo, sourceType };
+    }
+
+    function updateKpis(summary) {
+      document.getElementById("kpiTotal").textContent = summary.total ?? 0;
+      document.getElementById("kpiIndexed").textContent = summary.indexed ?? 0;
+      document.getElementById("kpiFailed").textContent = summary.failed ?? 0;
+      document.getElementById("kpiPending").textContent = summary.pending ?? 0;
+    }
+
+    function renderRows(rows) {
+      if (!rows.length) {
+        recordsBody.innerHTML = '<tr><td colspan="9" class="empty">Nenhum documento RAG para os filtros.</td></tr>';
+        return;
+      }
+      recordsBody.innerHTML = rows.map(r => {
+        const err = r.error_message
+          ? `<div class="err-cell" title="${escapeAttr(r.error_message)}">${escapeHtml(r.error_message.slice(0, 60))}</div>`
+          : "";
+        return `<tr data-doc-id="${r.id}">
+          <td>${r.id}</td>
+          <td>${escapeHtml(r.titulo)}</td>
+          <td>${escapeHtml(r.source_type_label || r.source_type || "—")}</td>
+          <td><code>${escapeHtml(r.source_record_id || "—")}</code></td>
+          <td>${escapeHtml(r.modulo_label || r.modulo)}</td>
+          <td><span class="badge ${r.status}">${escapeHtml(r.status_label)}</span></td>
+          <td>${r.chunks_count}</td>
+          <td>${r.updated_at ? r.updated_at.replace("T", " ").slice(0, 19) : "—"}</td>
+          <td><a href="${r.admin_url}" target="_blank">Admin</a>${err}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    function escapeAttr(s) {
+      return escapeHtml(s).replace(/'/g, "&#39;");
+    }
+
+    async function refreshList() {
+      const { clienteId, modulo, sourceType } = getFilters();
+      let url = "/api/v1/copilot/rag-json/records/?cliente_id=" + encodeURIComponent(clienteId);
+      if (modulo) url += "&modulo=" + encodeURIComponent(modulo);
+      if (sourceType) url += "&source_type=" + encodeURIComponent(sourceType);
+      try {
+        const r = await fetch(url);
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || r.statusText);
+        updateKpis(data.summary || {});
+        renderRows(data.rows || []);
+      } catch (e) {
+        showMsg("Erro ao carregar lista: " + e.message, "err");
+      }
+    }
+
+    btnRefresh?.addEventListener("click", (e) => {
+      e.preventDefault();
+      refreshList();
+    });
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has("cliente_id") || params.has("modulo")) {
+        refreshList();
+      }
+    });
+
+    function syncPayload() {
+      const cliente_id = Number(document.getElementById("filterCliente")?.value || document.getElementById("intCliente")?.value);
+      const modulo = document.getElementById("filterModulo")?.value || document.getElementById("intModulo")?.value || "both";
+      return {
+        cliente_id,
+        modulo: modulo || "both",
+        include_contexto_texto: document.getElementById("syncIncludeContexto")?.checked !== false,
+        force_reindex: true,
+      };
+    }
+
+    function renderTablesPreview(data) {
+      const box = document.getElementById("tablesPreviewBox");
+      const note = document.getElementById("tablesPreviewNote");
+      const body = document.getElementById("tablesPreviewBody");
+      if (!box || !body) return;
+      if (!data.conversys_configured && !(data.tables || []).length) {
+        note.textContent = data.note || "Monólito não configurado.";
+        body.innerHTML = "";
+        box.classList.add("visible");
+        return;
+      }
+      note.textContent = `${data.total_documents || 0} documento(s), ${data.total_rows || 0} registro(s) no total.` +
+        (data.errors?.length ? ` Avisos: ${data.errors.length}` : "");
+      body.innerHTML = (data.tables || []).map(t =>
+        `<tr><td>${escapeHtml(t.scope)}</td><td><code>${escapeHtml(t.table)}</code></td><td>${t.row_count}</td><td>${escapeHtml(t.modulo)}</td></tr>`
+      ).join("") || '<tr><td colspan="4" class="empty">Nenhuma tabela com dados.</td></tr>';
+      box.classList.add("visible");
+    }
+
+    function renderSyncResults(data) {
+      const box = document.getElementById("syncResultsBox");
+      const body = document.getElementById("syncResultsBody");
+      if (!box || !body) return;
+      body.innerHTML = (data.results || []).map(r => {
+        const detail = r.error_message || r.message || (r.document_id ? `doc #${r.document_id}` : "—");
+        return `<tr>
+          <td>${escapeHtml(r.scope || "")}</td>
+          <td><code>${escapeHtml(r.table || "")}</code></td>
+          <td><span class="badge ${r.status === "indexed" ? "indexed" : r.status === "error" ? "failed" : "pending"}">${escapeHtml(r.status || "")}</span></td>
+          <td>${r.row_count ?? "—"}</td>
+          <td>${r.chunks_count ?? "—"}</td>
+          <td class="err-cell">${escapeHtml(String(detail))}</td>
+        </tr>`;
+      }).join("");
+      box.classList.add("visible");
+    }
+
+    btnPreviewTables?.addEventListener("click", async () => {
+      const p = syncPayload();
+      let url = `/api/v1/copilot/rag-json/tables-preview/?cliente_id=${encodeURIComponent(p.cliente_id)}&modulo=${encodeURIComponent(p.modulo)}`;
+      if (!p.include_contexto_texto) url += "&include_contexto=0";
+      showMsg("Consultando tabelas no monólito…", "info");
+      try {
+        const r = await fetch(url);
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || r.statusText);
+        renderTablesPreview(data);
+        showMsg("Preview carregado.", "ok");
+      } catch (e) {
+        showMsg("Erro no preview: " + e.message, "err");
+      }
+    });
+
+    function renderReprocessResults(data) {
+      const box = document.getElementById("reprocessResultsBox");
+      const body = document.getElementById("reprocessResultsBody");
+      if (!box || !body) return;
+      const rows = data.results || [];
+      body.innerHTML = rows.map(r => {
+        const st = r.status === "indexed" ? "indexed" : r.status === "skipped" ? "pending" : "failed";
+        return `<tr>
+          <td>${r.document_id ?? "—"}</td>
+          <td>${escapeHtml(r.titulo || "")}</td>
+          <td><span class="badge ${st}">${escapeHtml(r.status || "")}</span></td>
+          <td>${r.chunks_count ?? "—"}</td>
+          <td class="err-cell">${escapeHtml(r.message || "")}</td>
+        </tr>`;
+      }).join("") || '<tr><td colspan="5" class="empty">Nenhum documento processado.</td></tr>';
+      box.classList.add("visible");
+    }
+
+    btnReprocessAll?.addEventListener("click", async () => {
+      const { clienteId, modulo, sourceType } = getFilters();
+      const includeMonolith = document.getElementById("reprocessIncludeMonolith")?.checked !== false;
+      const onlyFailed = document.getElementById("reprocessOnlyFailed")?.checked === true;
+      const modLabel = modulo || "todos os módulos";
+      if (!confirm(
+        `Reprocessar TODA a base RAG do cliente ${clienteId} (${modLabel})?\n\n` +
+        "Isso faz purge + reindex de cada documento ativo" +
+        (includeMonolith ? " e re-sincroniza tabelas do monólito." : ".") +
+        "\n\nPode levar vários minutos. Continuar?"
+      )) return;
+
+      btnReprocessAll.disabled = true;
+      showMsg("Reprocessando base RAG (purge + reindex premium)…", "info");
+      document.getElementById("reprocessResultsBox")?.classList.remove("visible");
+      try {
+        const body = {
+          cliente_id: Number(clienteId),
+          include_monolith_tables: includeMonolith,
+          include_contexto_texto: document.getElementById("syncIncludeContexto")?.checked !== false,
+          only_failed: onlyFailed,
+          purge_before_reindex: true,
+        };
+        if (modulo) body.modulo = modulo;
+        if (sourceType) body.source_type = sourceType;
+
+        const r = await fetch("/copilot/rag-json/reprocess-all/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await r.json();
+        if (!r.ok && !data.results?.length) throw new Error(data.detail || data.message || r.statusText);
+        renderReprocessResults(data);
+        showMsg(data.message || "Reprocessamento concluído.", data.ok ? "ok" : "err");
+        await refreshList();
+      } catch (e) {
+        showMsg("Erro no reprocessamento: " + e.message, "err");
+      } finally {
+        btnReprocessAll.disabled = false;
+      }
+    });
+
+    btnSyncTables?.addEventListener("click", async () => {
+      const p = syncPayload();
+      if (!confirm(`Indexar tabelas Cloud/Marketplace do cliente ${p.cliente_id} (módulo ${p.modulo}) no Qdrant? Pode levar alguns minutos.`)) return;
+      btnSyncTables.disabled = true;
+      showMsg("Buscando tabelas e indexando no RAG (Qdrant)…", "info");
+      document.getElementById("syncResultsBox")?.classList.remove("visible");
+      try {
+        const r = await fetch("/copilot/rag-json/sync-tables/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify(p),
+        });
+        const data = await r.json();
+        if (data.error && !data.results?.length) throw new Error(data.error || data.detail);
+        renderSyncResults(data);
+        const msg = `Concluído: ${data.indexed ?? 0} indexado(s), ${data.failed ?? 0} falha(s), ${data.total ?? 0} tabela(s).`;
+        showMsg(msg, data.ok ? "ok" : "err");
+        await refreshList();
+      } catch (e) {
+        showMsg("Erro na sincronização: " + e.message, "err");
+      } finally {
+        btnSyncTables.disabled = false;
+      }
+    });
+
+    btnSample?.addEventListener("click", () => {
+      const rid = "demo-" + Date.now();
+      document.getElementById("intRecordId").value = rid;
+      document.getElementById("intTitulo").value = "Registro de demonstração";
+      document.getElementById("intPayload").value = JSON.stringify({
+        record_id: rid,
+        origem: "pagina_integracao_rag",
+        cliente_id: Number(document.getElementById("intCliente").value),
+        modulo: document.getElementById("intModulo").value,
+        dados: { status: "ativo", itens: [{ sku: "VM-01", qty: 1 }] }
+      }, null, 2);
+    });
+
+    btnIntegrate?.addEventListener("click", async () => {
+      const cliente_id = Number(document.getElementById("intCliente").value);
+      const modulo = document.getElementById("intModulo").value;
+      const record_id = document.getElementById("intRecordId").value.trim();
+      const titulo = document.getElementById("intTitulo").value.trim();
+      let payload;
+      try {
+        payload = JSON.parse(document.getElementById("intPayload").value);
+      } catch (e) {
+        showMsg("JSON invalido no payload: " + e.message, "err");
+        return;
+      }
+      btnIntegrate.disabled = true;
+      showMsg("Integrando registro no RAG…", "info");
+      try {
+        const body = { cliente_id, modulo, payload, force_reindex: true };
+        if (record_id) body.record_id = record_id;
+        if (titulo) body.titulo = titulo;
+        const r = await fetch("/copilot/rag-json/integrate/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await r.json();
+        if (!r.ok && !data.document) {
+          throw new Error(data.detail || data.message || r.statusText);
+        }
+        const doc = data.document || {};
+        const kind = data.ok ? "ok" : (r.status === 202 ? "info" : "err");
+        showMsg(
+          (data.message || "Concluido.") + (doc.admin_url ? ' <a href="' + doc.admin_url + '" target="_blank">Abrir no admin</a>' : ""),
+          kind,
+          !!doc.admin_url
+        );
+        await refreshList();
+      } catch (e) {
+        showMsg("Falha na integracao: " + e.message, "err");
+      } finally {
+        btnIntegrate.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

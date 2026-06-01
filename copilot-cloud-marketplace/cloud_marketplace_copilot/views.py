@@ -8,6 +8,8 @@ from rest_framework.views import APIView
 from cloud_marketplace_copilot.models import (
     CopilotAuditLog,
     CopilotContextoTexto,
+    CopilotModule,
+    CopilotRagDocument,
     CopilotSession,
     CopilotTenantConfig,
     CopilotTrace,
@@ -24,6 +26,7 @@ from cloud_marketplace_copilot.serializers import (
 )
 from cloud_marketplace_copilot.services import CloudMarketplaceChatService, ConversysApiClient
 from cloud_marketplace_copilot.services.fastapi_chat_persist import persist_fastapi_chat_turn
+from cloud_marketplace_copilot.services.rag_document_json import ingest_system_json_record
 from cloud_marketplace_copilot.services.token_usage import coerce_positive_int
 
 
@@ -193,8 +196,128 @@ class FastApiChatPersistView(APIView):
             metadata=data.get("metadata") if isinstance(data.get("metadata"), dict) else {},
             llm_context=str(data.get("llm_context") or ""),
             user_images=data.get("user_images") if isinstance(data.get("user_images"), list) else [],
+            rag_composition=data.get("rag_composition")
+            if isinstance(data.get("rag_composition"), dict)
+            else None,
         )
         return Response(result, status=status.HTTP_201_CREATED)
+
+
+def _parse_rag_json_ingest_body(data: dict) -> tuple[dict, Response | None]:
+    """Valida corpo da ingestao JSON RAG; retorna kwargs ou Response de erro."""
+    try:
+        cliente_id = int(data.get("cliente_id"))
+    except (TypeError, ValueError):
+        return {}, Response({"detail": "cliente_id obrigatorio (inteiro)."}, status=status.HTTP_400_BAD_REQUEST)
+
+    modulo = (data.get("modulo") or data.get("module") or "").strip().lower()
+    if not modulo:
+        return {}, Response({"detail": "modulo obrigatorio (cloud, marketplace ou both)."}, status=status.HTTP_400_BAD_REQUEST)
+    if modulo not in {c.value for c in CopilotModule}:
+        return {}, Response(
+            {"detail": f"modulo invalido: {modulo}. Use cloud, marketplace ou both."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    payload = data.get("payload")
+    if payload is None:
+        payload = data.get("json") or data.get("registro")
+    if payload is None:
+        return {}, Response({"detail": "payload obrigatorio (objeto ou lista JSON)."}, status=status.HTTP_400_BAD_REQUEST)
+    if not isinstance(payload, (dict, list)):
+        return {}, Response({"detail": "payload deve ser objeto JSON ou lista."}, status=status.HTTP_400_BAD_REQUEST)
+
+    source_meta = data.get("source_metadata")
+    if source_meta is not None and not isinstance(source_meta, dict):
+        return {}, Response({"detail": "source_metadata deve ser objeto."}, status=status.HTTP_400_BAD_REQUEST)
+
+    return {
+        "cliente_id": cliente_id,
+        "modulo": modulo,
+        "payload": payload,
+        "titulo": data.get("titulo") or data.get("title"),
+        "record_id": data.get("record_id") or data.get("registro_id") or data.get("id"),
+        "source_metadata": source_meta,
+        "collection": str(data.get("collection") or ""),
+        "chunk_strategy": str(data.get("chunk_strategy") or "context"),
+        "force_reindex": bool(data.get("force_reindex", True)),
+    }, None
+
+
+class FastApiRagJsonIngestView(APIView):
+    """
+    POST /api/copilot/fastapi/rag/ingest-json/
+
+    Recebe JSON gerado pelo sistema, grava como arquivo .json em Documentos RAG,
+    indexa no Qdrant (cliente_id e modulo obrigatorios).
+    Header: X-Copilot-Persist-Token (mesmo token do persist-chat).
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+
+    def post(self, request):
+        err = _check_persist_token(request)
+        if err:
+            return err
+        data = request.data if isinstance(request.data, dict) else {}
+        kwargs, bad = _parse_rag_json_ingest_body(data)
+        if bad:
+            return bad
+        try:
+            doc = ingest_system_json_record(**kwargs)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response(
+            {
+                "document_id": doc.pk,
+                "rag_document_id": doc.rag_document_id,
+                "status": doc.status,
+                "chunks_count": doc.chunks_count,
+                "extracted_chars": doc.extracted_chars,
+                "cliente_id": doc.cliente_id,
+                "modulo": doc.modulo,
+                "source_record_id": doc.source_record_id,
+                "error_message": doc.error_message or None,
+            },
+            status=status.HTTP_201_CREATED if doc.status == CopilotRagDocument.Status.INDEXED else status.HTTP_202_ACCEPTED,
+        )
+
+
+class CopilotRagJsonIngestView(APIView):
+    """
+    POST /api/v1/copilot/rag/ingest-json/
+
+    Mesma ingestao JSON, autenticado (JWT/session) para apps internas.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        data = request.data if isinstance(request.data, dict) else {}
+        kwargs, bad = _parse_rag_json_ingest_body(data)
+        if bad:
+            return bad
+        try:
+            doc = ingest_system_json_record(**kwargs)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response(
+            {
+                "document_id": doc.pk,
+                "rag_document_id": doc.rag_document_id,
+                "status": doc.status,
+                "chunks_count": doc.chunks_count,
+                "cliente_id": doc.cliente_id,
+                "modulo": doc.modulo,
+                "source_record_id": doc.source_record_id,
+            },
+            status=status.HTTP_201_CREATED if doc.status == CopilotRagDocument.Status.INDEXED else status.HTTP_202_ACCEPTED,
+        )
 
 
 def _check_persist_token(request) -> Response | None:
@@ -238,6 +361,84 @@ class FastApiClientePromptView(APIView):
                 "param_name": CANONICAL_PARAM_NAME,
             }
         )
+
+
+class FastApiClienteContextView(APIView):
+    """
+    GET /api/v1/copilot/fastapi/cliente-context/
+
+    Cesta, saldo e VMs do cliente (monólito conversys_apps + banco local).
+    Usado pelo cloud-copilot (8020) para responder perguntas sobre cesta sem depender só do RAG.
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+
+    def get(self, request):
+        err = _check_persist_token(request)
+        if err:
+            return err
+        try:
+            cliente_id = int(request.query_params.get("cliente_id"))
+        except (TypeError, ValueError):
+            return Response({"detail": "cliente_id obrigatorio."}, status=status.HTTP_400_BAD_REQUEST)
+
+        module = (request.query_params.get("module") or "both").strip().lower()
+        if module not in {c.value for c in CopilotModule}:
+            module = CopilotModule.BOTH
+
+        from cloud_marketplace_copilot.services.copilot_context_texts import (
+            merge_copilot_contexto_textos_into_context,
+        )
+        from cloud_marketplace_copilot.services.conversys_monolith_context import (
+            merge_conversys_monolith_into_context,
+        )
+        from cloud_marketplace_copilot.services.local_context import build_local_context_snapshot
+
+        context = build_local_context_snapshot(cliente_id, module)
+        context = merge_conversys_monolith_into_context(context, cliente_id, module)
+        context = merge_copilot_contexto_textos_into_context(context, cliente_id, module)
+
+        cesta = context.get("marketplace_cesta")
+        if not isinstance(cesta, list):
+            cesta = []
+        return Response(
+            {
+                "cliente_id": cliente_id,
+                "module": module,
+                "marketplace_cesta": cesta,
+                "marketplace_saldo": context.get("marketplace_saldo"),
+                "vms": context.get("vms") or [],
+                "conversys_monolith": context.get("conversys_monolith"),
+                "conversys_apps_configured": bool(
+                    (context.get("conversys_monolith") or {}).get("conversys_apps_configured")
+                ),
+            }
+        )
+
+
+class FastApiClienteLlmConfigView(APIView):
+    """Configuração LLM do cliente (ParametroCliente) para o cloud-copilot."""
+
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+
+    def get(self, request):
+        err = _check_persist_token(request)
+        if err:
+            return err
+        try:
+            cliente_id = int(request.query_params.get("cliente_id"))
+        except (TypeError, ValueError):
+            return Response({"detail": "cliente_id obrigatorio."}, status=status.HTTP_400_BAD_REQUEST)
+
+        from cloud_marketplace_copilot.services.copilot_llm_parametro import (
+            config_to_api_dict,
+            load_cliente_llm_config,
+        )
+
+        cfg = load_cliente_llm_config(cliente_id)
+        return Response(config_to_api_dict(cfg))
 
 
 class FastApiFineTuneExamplesView(APIView):

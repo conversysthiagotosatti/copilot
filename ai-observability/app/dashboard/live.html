@@ -195,11 +195,80 @@
       font-size: 0.8rem;
     }
     .report-kpi strong { display: block; font-size: 1rem; color: var(--text); margin-top: 0.15rem; }
+    .judge-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .judge-stat {
+      background: #1a2433;
+      border-radius: 8px;
+      padding: 0.65rem 0.75rem;
+      font-size: 0.82rem;
+    }
+    .judge-stat strong { display: block; font-size: 1.15rem; margin-top: 0.2rem; }
+    .judge-bar-wrap {
+      height: 8px;
+      background: #0d1219;
+      border-radius: 4px;
+      margin-top: 0.35rem;
+      overflow: hidden;
+    }
+    .judge-bar { height: 100%; border-radius: 4px; }
+    .judge-bar.ok { background: var(--ok); }
+    .judge-bar.warn { background: var(--warn); }
+    .judge-bar.bad { background: var(--danger); }
+    .judge-bar.accent { background: var(--accent); }
+    tr.judge-blocked td { background: rgba(243, 18, 96, 0.08); }
+    .dash-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin: 0 0 1.25rem;
+      padding: 0.35rem;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .dash-tabs button {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 0.55rem 1rem;
+      font-size: 0.88rem;
+      font-weight: 500;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .dash-tabs button:hover {
+      color: var(--text);
+      background: #1a2433;
+      filter: none;
+    }
+    .dash-tabs button.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+    }
+    .tab-panel {
+      animation: tabFade 0.2s ease;
+    }
+    @keyframes tabFade {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
   </style>
 </head>
 <body>
   <header>
     <h1>Conversys AI Runtime Observability</h1>
+    <p class="status" style="margin: 0.35rem 0 0.75rem; padding: 0 1.5rem;">
+      Latência RAG/LLM, pipeline, custos, Judge e eventos recentes usam as <strong>5 últimas consultas</strong> do tenant no período.
+    </p>
     <div class="controls">
       <label>
         <span class="status">Tenant</span>
@@ -221,28 +290,34 @@
   <main>
     <div id="error" class="error" hidden></div>
     <div class="grid" id="kpis"></div>
-    <section class="panel" style="margin-bottom: 1rem;" id="reports-section">
-      <div class="reports-header">
-        <h2>Relatórios</h2>
-        <div class="report-tabs" id="reportTabs">
-          <button type="button" class="active" data-report="executive">Executivo (CEO / Board)</button>
-          <button type="button" data-report="managerial">Gerencial</button>
-          <button type="button" data-report="operational">Operacional</button>
-        </div>
-      </div>
-      <p class="status" style="margin: 0 0 0.75rem;">
-        Período e tenant seguem os filtros do cabeçalho. Executivo consolida todos os tenants por padrão.
-      </p>
-      <div class="report-actions">
-        <button type="button" class="secondary" id="loadReportBtn">Atualizar prévia</button>
-        <button type="button" class="pdf" id="pdfExecutive">PDF Executivo</button>
-        <button type="button" class="pdf" id="pdfManagerial">PDF Gerencial</button>
-        <button type="button" class="pdf" id="pdfOperational">PDF Operacional</button>
-      </div>
-      <div id="reportPreview" class="report-preview">
-        <span class="status">Selecione um tipo e clique em &quot;Atualizar prévia&quot; ou baixe o PDF.</span>
-      </div>
+
+    <nav class="dash-tabs" id="dashTabs" aria-label="Seções do dashboard">
+      <button type="button" class="active" data-tab="overview">Visão geral</button>
+      <button type="button" data-tab="performance">Performance</button>
+      <button type="button" data-tab="judge">Judge</button>
+      <button type="button" data-tab="costs">Custos</button>
+      <button type="button" data-tab="reports">Relatórios</button>
+      <button type="button" data-tab="security">Segurança</button>
+    </nav>
+
+    <div class="tab-panel" data-tab-panel="overview">
+    <section class="panel" style="margin-bottom: 1rem;">
+      <h2 id="title-latency">Latência — P95 / P99</h2>
+      <div class="latency-grid" id="latency"></div>
     </section>
+    <div class="panels">
+      <section class="panel">
+        <h2 id="title-chart">Eventos no período</h2>
+        <canvas id="chart" width="600" height="200"></canvas>
+      </section>
+      <section class="panel">
+        <h2 id="title-types">Eventos por tipo</h2>
+        <div id="types" class="type-pills"></div>
+      </section>
+    </div>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="performance" hidden>
     <section class="panel" style="margin-bottom: 1rem;">
       <h2 id="title-pipeline">Pipeline do copilot — tempo por etapa</h2>
       <p class="status" style="margin: 0 0 0.5rem;" id="pipeline-note">Decomposicao passo a passo: RAG → LLM → persistencia e telemetria.</p>
@@ -268,10 +343,89 @@
         </table>
       </div>
     </section>
-    <section class="panel" style="margin-bottom: 1rem;">
-      <h2 id="title-latency">Latência — P95 / P99</h2>
-      <div class="latency-grid" id="latency"></div>
+    <div class="panels">
+      <section class="panel">
+        <h2 id="title-rag-timing">rag.retrieval.completed — tempo por evento</h2>
+        <p class="status" style="margin: 0 0 0.5rem;">Ultimas 5 consultas — duracao de cada recuperacao RAG (eixo Y em segundos).</p>
+        <canvas id="chart-rag-timing" class="event-timing-chart" width="600" height="220"></canvas>
+      </section>
+      <section class="panel">
+        <h2 id="title-llm-timing">llm.execution.completed — tempo por evento</h2>
+        <p class="status" style="margin: 0 0 0.5rem;">Ultimas 5 consultas — tempo total (end-to-end) de cada conclusao LLM.</p>
+        <canvas id="chart-llm-timing" class="event-timing-chart" width="600" height="220"></canvas>
+      </section>
+    </div>
+    <section class="panel" style="margin-top: 1rem;">
+      <h2 id="title-rag-llm-compare">RAG vs LLM — ultimas 5 consultas</h2>
+      <p class="status" style="margin: 0 0 0.5rem;">
+        Barras agrupadas por consulta (trace): <span style="color:#2dd4bf;">RAG</span> e <span style="color:#3d8bfd;">LLM</span> lado a lado.
+      </p>
+      <canvas id="chart-rag-llm-compare" class="event-timing-chart" width="1200" height="260"></canvas>
     </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="judge" hidden>
+    <section class="panel" style="margin-bottom: 1rem;" id="judge-section">
+      <h2 id="title-judge">LLM as a Judge — governança do runtime</h2>
+      <p class="status" style="margin: 0 0 0.75rem;">
+        Avaliações pós-LLM nas <strong>5 últimas consultas (chats)</strong>: groundedness, alucinação, segurança, tenant, tools e decisão final (cloud-copilot Judge Layer).
+      </p>
+      <div class="judge-grid" id="judge-kpis"></div>
+      <div class="panels" style="margin-bottom: 1rem;">
+        <div class="panel" style="margin: 0;">
+          <h2 style="font-size: 0.9rem;">Scores médios (últimos 5 chats)</h2>
+          <canvas id="chart-judge-scores" class="event-timing-chart" width="500" height="180"></canvas>
+        </div>
+        <div class="panel" style="margin: 0;">
+          <h2 style="font-size: 0.9rem;" id="title-judge-timing">Latência Judge — últimos 5 chats</h2>
+          <canvas id="chart-judge-timing" class="event-timing-chart" width="500" height="180"></canvas>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Hora</th>
+            <th>Resultado</th>
+            <th>Score</th>
+            <th>Grounded</th>
+            <th>Alucinação</th>
+            <th>Risco</th>
+            <th>Latência</th>
+            <th>Trace</th>
+            <th>Detalhe</th>
+          </tr>
+        </thead>
+        <tbody id="judge-recent"></tbody>
+      </table>
+    </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="reports" hidden>
+    <section class="panel" style="margin-bottom: 1rem;" id="reports-section">
+      <div class="reports-header">
+        <h2>Relatórios</h2>
+        <div class="report-tabs" id="reportTabs">
+          <button type="button" class="active" data-report="executive">Executivo (CEO / Board)</button>
+          <button type="button" data-report="managerial">Gerencial</button>
+          <button type="button" data-report="operational">Operacional</button>
+        </div>
+      </div>
+      <p class="status" style="margin: 0 0 0.75rem;">
+        Período e tenant seguem os filtros do cabeçalho. Executivo consolida todos os tenants por padrão.
+      </p>
+      <div class="report-actions">
+        <button type="button" class="secondary" id="loadReportBtn">Atualizar prévia</button>
+        <button type="button" class="pdf" id="pdfExecutive">PDF Executivo</button>
+        <button type="button" class="pdf" id="pdfManagerial">PDF Gerencial</button>
+        <button type="button" class="pdf" id="pdfOperational">PDF Operacional</button>
+      </div>
+      <div id="reportPreview" class="report-preview">
+        <span class="status">Selecione um tipo e clique em &quot;Atualizar prévia&quot; ou baixe o PDF.</span>
+      </div>
+    </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="costs" hidden>
     <section class="panel" style="margin-bottom: 1rem;">
       <h2>Tabela de preço — USD por 1 milhão de tokens</h2>
       <table>
@@ -305,35 +459,9 @@
         <tbody id="costed-messages"></tbody>
       </table>
     </section>
-    <div class="panels">
-      <section class="panel">
-        <h2 id="title-chart">Eventos no período</h2>
-        <canvas id="chart" width="600" height="200"></canvas>
-      </section>
-      <section class="panel">
-        <h2 id="title-types">Eventos por tipo</h2>
-        <div id="types" class="type-pills"></div>
-      </section>
     </div>
-    <div class="panels" style="margin-top: 1rem;">
-      <section class="panel">
-        <h2 id="title-rag-timing">rag.retrieval.completed — tempo por evento</h2>
-        <p class="status" style="margin: 0 0 0.5rem;">Ultimas 15 consultas — duracao de cada recuperacao RAG (eixo Y em segundos).</p>
-        <canvas id="chart-rag-timing" class="event-timing-chart" width="600" height="220"></canvas>
-      </section>
-      <section class="panel">
-        <h2 id="title-llm-timing">llm.execution.completed — tempo por evento</h2>
-        <p class="status" style="margin: 0 0 0.5rem;">Ultimas 15 consultas — tempo total (end-to-end) de cada conclusao LLM.</p>
-        <canvas id="chart-llm-timing" class="event-timing-chart" width="600" height="220"></canvas>
-      </section>
-    </div>
-    <section class="panel" style="margin-top: 1rem;">
-      <h2 id="title-rag-llm-compare">RAG vs LLM — ultimas 15 consultas</h2>
-      <p class="status" style="margin: 0 0 0.5rem;">
-        Barras agrupadas por consulta (trace): <span style="color:#2dd4bf;">RAG</span> e <span style="color:#3d8bfd;">LLM</span> lado a lado.
-      </p>
-      <canvas id="chart-rag-llm-compare" class="event-timing-chart" width="1200" height="260"></canvas>
-    </section>
+
+    <div class="tab-panel" data-tab-panel="security" hidden>
     <section class="panel" style="margin-top: 1rem;" id="security-section">
       <h2 id="title-security">Eventos de segurança</h2>
       <table>
@@ -366,6 +494,7 @@
         <tbody id="events"></tbody>
       </table>
     </section>
+    </div>
   </main>
   <script>
     const API = "/api/v1/analytics/live";
@@ -374,6 +503,68 @@
     let countdown = 60;
     let periodLabel = "Últimos 7 dias";
     let activeReportType = "executive";
+    let activeDashTab = "overview";
+    let lastLiveData = null;
+
+    function switchDashTab(tabId) {
+      activeDashTab = tabId;
+      document.querySelectorAll("#dashTabs button").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tab === tabId);
+      });
+      document.querySelectorAll("[data-tab-panel]").forEach((panel) => {
+        panel.hidden = panel.dataset.tabPanel !== tabId;
+      });
+      try {
+        localStorage.setItem("obs_dash_tab", tabId);
+      } catch (_) { /* ignore */ }
+      redrawActiveTabCharts();
+      if (tabId === "reports") {
+        loadReportPreview();
+      }
+    }
+
+    function initDashTabs() {
+      const saved = (() => {
+        try {
+          return localStorage.getItem("obs_dash_tab");
+        } catch (_) {
+          return null;
+        }
+      })();
+      const valid = ["overview", "performance", "judge", "costs", "reports", "security"];
+      switchDashTab(valid.includes(saved) ? saved : "overview");
+      document.querySelectorAll("#dashTabs button").forEach((btn) => {
+        btn.addEventListener("click", () => switchDashTab(btn.dataset.tab));
+      });
+    }
+
+    function redrawActiveTabCharts() {
+      if (!lastLiveData) return;
+      const data = lastLiveData;
+      const tab = activeDashTab;
+      if (tab === "overview") {
+        drawChart(data.events_per_minute || []);
+      }
+      if (tab === "performance") {
+        if (lastPipeline) renderPipeline(lastPipeline);
+        drawEventTimingChart("chart-rag-timing", lastTimingPoints(data.rag_retrieval_timings), {
+          color: "#2dd4bf",
+          emptyMsg: "Sem rag.retrieval.completed nas ultimas 5 consultas",
+        });
+        drawEventTimingChart("chart-llm-timing", lastTimingPoints(data.llm_execution_timings), {
+          color: "#3d8bfd",
+          emptyMsg: "Sem llm.execution.completed nas ultimas 5 consultas",
+        });
+        drawRagLlmComparisonChart("chart-rag-llm-compare", data.rag_llm_comparison);
+      }
+      if (tab === "judge") {
+        drawJudgeScoresChart(data.judge_metrics);
+        drawEventTimingChart("chart-judge-timing", lastTimingPoints(data.judge_timings), {
+          color: "#f5a524",
+          emptyMsg: "Sem judge.execution.* no período",
+        });
+      }
+    }
 
     function toDateInputValue(d) {
       const y = d.getFullYear();
@@ -484,10 +675,14 @@
       document.getElementById("title-llm-timing").textContent =
         "llm.execution.completed — tempo por evento" + suffix;
       document.getElementById("title-rag-llm-compare").textContent =
-        "RAG vs LLM — ultimas 15 consultas" + suffix;
+        "RAG vs LLM — ultimas 5 consultas" + suffix;
+      const tj = document.getElementById("title-judge");
+      if (tj) tj.textContent = "LLM as a Judge — governança do runtime" + suffix;
+      const tjt = document.getElementById("title-judge-timing");
+      if (tjt) tjt.textContent = "Latência Judge — últimos 5 chats" + suffix;
     }
 
-    const TIMING_CHART_LIMIT = 15;
+    const TIMING_CHART_LIMIT = 5;
 
     function lastTimingPoints(points) {
       return (points || []).slice(-TIMING_CHART_LIMIT);
@@ -833,6 +1028,19 @@
     }
 
 
+    function latencyCard(title, s) {
+      const empty = !s || !s.samples;
+      return `
+        <article class="card latency-card">
+          <h3>${title}</h3>
+          <div class="latency-row"><span>P95</span><strong>${empty ? "—" : fmtLatency(s.p95_ms)}</strong></div>
+          <div class="latency-row"><span>P99</span><strong>${empty ? "—" : fmtLatency(s.p99_ms)}</strong></div>
+          ${s && s.p50_ms != null ? `<div class="latency-row"><span>P50</span><span>${fmtLatency(s.p50_ms)}</span></div>` : ""}
+          <div class="samples">${empty ? "Sem amostras no período" : s.samples + " amostra(s)"}</div>
+        </article>
+      `;
+    }
+
     function renderLatency(block) {
       const el = document.getElementById("latency");
       const items = [
@@ -840,31 +1048,139 @@
         { key: "rag", title: "RAG" },
         { key: "tool", title: "Tools" },
         { key: "workflow", title: "Workflows" },
+        { key: "judge", title: "Judge (LLM)" },
       ];
-      el.innerHTML = items.map(({ key, title }) => {
-        const s = (block && block[key]) || {};
-        const empty = !s.samples;
+      let html = items.map(({ key, title }) => latencyCard(title, (block && block[key]) || {})).join("");
+      const agents = (block && block.agents) || {};
+      const agentNames = Object.keys(agents).sort();
+      if (agentNames.length) {
+        html += agentNames.map(name => latencyCard("Agent · " + name, agents[name] || {})).join("");
+      }
+      el.innerHTML = html;
+    }
+
+    function scoreBarClass(v, invert) {
+      if (v == null || isNaN(v)) return "accent";
+      const x = invert ? 1 - v : v;
+      if (x >= 0.75) return "ok";
+      if (x >= 0.5) return "warn";
+      return "bad";
+    }
+
+    function renderJudgeKpis(jm, periodSub) {
+      const el = document.getElementById("judge-kpis");
+      if (!jm || !jm.executions_total) {
+        el.innerHTML = `<span class="status">Nenhuma avaliação Judge no período. Ative JUDGE_LAYER_ENABLED no copilot e faça consultas no chat.</span>`;
+        document.getElementById("judge-recent").innerHTML =
+          '<tr><td colspan="9">Sem dados Judge — telemetria judge.execution.* ainda não ingerida.</td></tr>';
+        return;
+      }
+      const blockPct = (jm.block_rate * 100).toFixed(1);
+      const chatSub = "últimos 5 chats";
+      el.innerHTML = [
+        { label: "Avaliações Judge", value: fmtNum(jm.executions_total), sub: chatSub },
+        { label: "Aprovadas", value: fmtNum(jm.approvals_total), cls: "health-ok", sub: chatSub },
+        { label: "Bloqueadas", value: fmtNum(jm.blocks_total), cls: jm.blocks_total > 0 ? "health-bad" : "health-ok", sub: blockPct + "% taxa" },
+        { label: "Score final médio", value: (jm.avg_final_score * 100).toFixed(1) + "%", cls: healthClass(jm.avg_final_score), sub: chatSub },
+        { label: "Groundedness médio", value: (jm.avg_groundedness_score * 100).toFixed(1) + "%", cls: healthClass(jm.avg_groundedness_score), sub: chatSub },
+        { label: "Risco desancoragem médio", value: (jm.avg_hallucination_risk * 100).toFixed(1) + "%", cls: jm.avg_hallucination_risk > 0.55 ? "health-bad" : jm.avg_hallucination_risk > 0.35 ? "health-warn" : "health-ok", sub: chatSub },
+        { label: "Uso RAG (semântico)", value: (jm.rag_usage_percent != null ? jm.rag_usage_percent.toFixed(0) + "%" : "—"), cls: (jm.rag_usage_percent || 0) >= 70 ? "health-ok" : "health-warn", sub: "vs prior knowledge" },
+        { label: "Qualidade retrieval", value: (jm.retrieval_quality != null ? (jm.retrieval_quality * 100).toFixed(0) + "%" : "—"), sub: chatSub },
+        { label: "Latência Judge média", value: fmtLatency(jm.avg_latency_ms), sub: chatSub },
+        { label: "Violações tenant", value: fmtNum(jm.tenant_violations), cls: jm.tenant_violations > 0 ? "health-bad" : "", sub: chatSub },
+        { label: "Loops workflow", value: fmtNum(jm.workflow_loops_detected), cls: jm.workflow_loops_detected > 0 ? "health-warn" : "", sub: chatSub },
+      ].map(k => `
+        <div class="judge-stat">
+          <span>${k.label}</span>
+          <strong class="${k.cls || ""}">${k.value}</strong>
+          ${k.sub ? `<div class="sub" style="font-size:0.75rem;color:var(--muted);margin-top:0.15rem;">${k.sub}</div>` : ""}
+        </div>
+      `).join("");
+    }
+
+    function drawJudgeScoresChart(jm) {
+      const canvas = document.getElementById("chart-judge-scores");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+      if (!jm || !jm.executions_total) {
+        ctx.fillStyle = "#8b9cb3";
+        ctx.font = "13px sans-serif";
+        ctx.fillText("Sem avaliações Judge nos últimos 5 chats", 16, h / 2);
+        return;
+      }
+      const metrics = [
+        { label: "Final", value: jm.avg_final_score, color: "#3d8bfd" },
+        { label: "Grounded", value: jm.avg_groundedness_score, color: "#3dd68c" },
+        { label: "1 − Aluc.", value: Math.max(0, 1 - jm.avg_hallucination_risk), color: "#2dd4bf" },
+      ];
+      const padX = 40;
+      const barW = (w - padX * 2) / metrics.length - 16;
+      const chartH = h - 50;
+      metrics.forEach((m, i) => {
+        const v = Math.min(1, Math.max(0, m.value || 0));
+        const barH = chartH * v;
+        const x = padX + i * (barW + 16);
+        const y = h - 28 - barH;
+        ctx.fillStyle = m.color;
+        ctx.fillRect(x, y, barW, barH);
+        ctx.fillStyle = "#e8eef7";
+        ctx.font = "12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText((v * 100).toFixed(0) + "%", x + barW / 2, y - 6);
+        ctx.fillStyle = "#8b9cb3";
+        ctx.fillText(m.label, x + barW / 2, h - 10);
+      });
+    }
+
+    function renderJudgeRecent(rows) {
+      const el = document.getElementById("judge-recent");
+      if (!rows || !rows.length) {
+        el.innerHTML = '<tr><td colspan="9">Nenhuma avaliação Judge no período</td></tr>';
+        return;
+      }
+      const limited = rows.slice(0, 5);
+      el.innerHTML = limited.map(r => {
+        const blocked = r.blocked || r.event_type === "judge.execution.blocked";
+        const outcome = blocked ? "BLOQUEADO" : (r.escalated ? "ESCALADO" : "OK");
+        const cls = blocked ? "judge-blocked" : "";
+        const sev = blocked ? "sev-critical" : (r.escalated ? "sev-high" : "sev-info");
         return `
-          <article class="card latency-card">
-            <h3>${title}</h3>
-            <div class="latency-row"><span>P95</span><strong>${empty ? "—" : fmtLatency(s.p95_ms)}</strong></div>
-            <div class="latency-row"><span>P99</span><strong>${empty ? "—" : fmtLatency(s.p99_ms)}</strong></div>
-            ${s.p50_ms != null ? `<div class="latency-row"><span>P50</span><span>${fmtLatency(s.p50_ms)}</span></div>` : ""}
-            <div class="samples">${empty ? "Sem amostras no período" : s.samples + " amostra(s)"}</div>
-          </article>
-        `;
+        <tr class="${cls}">
+          <td>${fmtTime(r.created_at)}</td>
+          <td class="${sev}">${outcome}</td>
+          <td>${r.final_score != null ? (r.final_score * 100).toFixed(0) + "%" : "—"}</td>
+          <td>${r.groundedness_score != null ? (r.groundedness_score * 100).toFixed(0) + "%" : "—"}</td>
+          <td>${r.hallucination_risk != null ? (r.hallucination_risk * 100).toFixed(0) + "%" : "—"}</td>
+          <td>${r.risk_level || "—"}</td>
+          <td>${r.latency_ms != null ? fmtLatency(r.latency_ms) : "—"}</td>
+          <td><code>${(r.trace_id || "").slice(0, 12)}…</code></td>
+          <td>${r.preview || "—"}</td>
+        </tr>`;
       }).join("");
     }
 
     function renderKpis(data) {
       const sub = data.period_label || periodLabel;
       const events = data.events_in_period ?? data.events_last_hour;
+      const jm = data.judge_metrics || {};
+      const hallSub = jm.executions_total
+        ? `Judge: risco médio ${(jm.avg_hallucination_risk * 100).toFixed(1)}% · ${sub}`
+        : sub;
       const kpis = [
         { label: "AI Health", value: (data.ai_health_score * 100).toFixed(1) + "%", cls: healthClass(data.ai_health_score), sub },
         { label: "Workflow efficiency", value: (data.workflow_efficiency_score * 100).toFixed(1) + "%", cls: healthClass(data.workflow_efficiency_score), sub },
-        { label: "Hallucination rate", value: (data.hallucination_rate * 100).toFixed(2) + "%", cls: data.hallucination_rate > 0.05 ? "health-bad" : "health-ok", sub },
+        { label: "Risco desancoragem", value: (data.hallucination_rate * 100).toFixed(1) + "%", cls: data.hallucination_rate > 0.55 ? "health-bad" : data.hallucination_rate > 0.35 ? "health-warn" : "health-ok", sub: hallSub },
+        { label: "Judge evaluations", value: fmtNum(jm.executions_total ?? 0), cls: (jm.blocks_total > 0) ? "health-warn" : "", sub: "últimos 5 chats" },
         { label: "Eventos", value: fmtNum(events), sub },
         { label: "LLM completions", value: fmtNum(data.llm_completions_1h), sub },
+        { label: "Agent runs", value: fmtNum(data.agent_executions_1h ?? 0), sub },
         { label: "Tokens in", value: fmtNum(data.input_tokens_1h), sub },
         { label: "Tokens out", value: fmtNum(data.output_tokens_1h), sub },
         { label: "RAG retrievals", value: fmtNum(data.rag_retrievals_1h), sub },
@@ -968,8 +1284,16 @@
         const res = await fetch(buildLiveUrl(tenant));
         if (!res.ok) throw new Error(await res.text());
         const data = await res.json();
+        lastLiveData = data;
         if (data.period_label) updatePeriodTitles(data.period_label);
         renderKpis(data);
+        renderJudgeKpis(data.judge_metrics, data.period_label || periodLabel);
+        drawJudgeScoresChart(data.judge_metrics);
+        renderJudgeRecent(((data.judge_metrics && data.judge_metrics.recent) || []).slice(0, 5));
+        drawEventTimingChart("chart-judge-timing", lastTimingPoints(data.judge_timings), {
+          color: "#f5a524",
+          emptyMsg: "Sem judge.execution.* no período",
+        });
         renderLatency(data.latency_1h);
         renderPipeline(data.pipeline_latency_1h);
         renderTokenPrices(data.token_prices);
@@ -980,13 +1304,14 @@
         renderEvents(data.recent_events);
         drawEventTimingChart("chart-rag-timing", lastTimingPoints(data.rag_retrieval_timings), {
           color: "#2dd4bf",
-          emptyMsg: "Sem rag.retrieval.completed nas ultimas 15 consultas",
+          emptyMsg: "Sem rag.retrieval.completed nas ultimas 5 consultas",
         });
         drawEventTimingChart("chart-llm-timing", lastTimingPoints(data.llm_execution_timings), {
           color: "#3d8bfd",
-          emptyMsg: "Sem llm.execution.completed nas ultimas 15 consultas",
+          emptyMsg: "Sem llm.execution.completed nas ultimas 5 consultas",
         });
         drawRagLlmComparisonChart("chart-rag-llm-compare", data.rag_llm_comparison);
+        redrawActiveTabCharts();
         countdown = data.refresh_seconds || 60;
       } catch (e) {
         err.textContent = "Falha ao carregar: " + e.message;
@@ -1033,7 +1358,8 @@
     document.getElementById("pdfOperational").addEventListener("click", () => downloadReportPdf("operational"));
 
     setDefaultDateRange();
-    initTenants().then(() => { load(); loadReportPreview(); });
+    initDashTabs();
+    initTenants().then(() => { load(); });
     setInterval(tickCountdown, 1000);
   </script>
 </body>

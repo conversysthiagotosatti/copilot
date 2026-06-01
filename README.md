@@ -32,6 +32,14 @@ Plataforma de copilot em nuvem com marketplace multi-tenant, serviço de chat/RA
 Dashboard: `http://127.0.0.1:8030/dashboard`  
 Relatórios executivo, gerencial e operacional com exportação em PDF.
 
+## Agent Runtime (LangGraph)
+
+Orquestração multi-agente enterprise no `cloud-copilot-service`:
+
+- API: `POST /api/v1/runtime/execute`
+- Documentação: `cloud-copilot-service/docs/AGENT_RUNTIME.md`
+- Grafana: `cloud-copilot-service/infra/grafana/dashboards/agent-runtime.json`
+
 ## CI
 
 Workflows em `.github/workflows/` (lint, testes e deploy K8s).

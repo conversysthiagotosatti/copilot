@@ -1,0 +1,66 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<h1>{{ title }}</h1>
+<p class="help">
+  Lista turnos do assistente em que houve contexto RAG (snapshot em <code>metadata.rag_composition</code> ou camadas no <code>llm_context</code>).
+  Novos chats passam a gravar chunks, compressao, latencia e resultado do Judge.
+</p>
+
+<form method="get" style="margin: 1.5rem 0; padding: 1rem; background: var(--darkened-bg, #f8f8f8); border-radius: 6px;">
+  <div style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
+    <div>
+      <label for="cliente_id">Cliente ID</label><br>
+      <input type="number" name="cliente_id" id="cliente_id" value="{{ cliente_id }}" style="width: 140px;">
+    </div>
+    <div>
+      <label for="session_id">Sessao ID (opcional)</label><br>
+      <input type="number" name="session_id" id="session_id" value="{{ session_id }}" style="width: 140px;">
+    </div>
+    <div>
+      <input type="submit" value="Filtrar" class="default">
+    </div>
+  </div>
+  <p style="margin-top: 1rem;">
+    <a href="{% url 'admin:cloud_marketplace_copilot_copilotragdocument_explorar_rag' %}">Explorar indice vetorial</a>
+    ·
+    <a href="{% url 'admin:cloud_marketplace_copilot_copilotmessage_changelist' %}">Mensagens</a>
+  </p>
+</form>
+
+{% if rows %}
+<table style="width: 100%;">
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Sessao</th>
+      <th>Cliente</th>
+      <th>Consulta</th>
+      <th>Modelo</th>
+      <th>Chunks</th>
+      <th>Chars RAG</th>
+      <th>Preview</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for r in rows %}
+    <tr>
+      <td>{{ r.id }}</td>
+      <td><a href="{% url 'admin:cloud_marketplace_copilot_copilotsession_change' r.session_id %}">{{ r.session_id }}</a></td>
+      <td>{{ r.cliente_id|default:"—" }}</td>
+      <td>{{ r.consulted_at|default:"—" }}</td>
+      <td><code>{{ r.llm_model|default:"—" }}</code></td>
+      <td>{{ r.chunk_count }}{% if r.has_snapshot %} ✓{% endif %}</td>
+      <td>{{ r.rag_context_chars }}</td>
+      <td><span style="font-size: 12px; color: #555;">{{ r.preview|truncatechars:80 }}</span></td>
+      <td><a href="{% url detail_url_name r.id %}">Detalhe</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>Nenhum turno com RAG encontrado para os filtros informados.</p>
+{% endif %}
+{% endblock %}

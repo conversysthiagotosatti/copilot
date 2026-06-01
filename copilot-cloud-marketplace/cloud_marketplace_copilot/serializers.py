@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from rest_framework import serializers
 
 from cloud_marketplace_copilot.models import (
@@ -121,6 +123,39 @@ class CopilotSessionListSerializer(serializers.ModelSerializer):
     class Meta:
         model = CopilotSession
         fields = ("id", "cliente_id", "user_id", "module", "title", "created_at", "updated_at")
+
+
+class CreditAddSerializer(serializers.Serializer):
+    cliente_id = serializers.IntegerField(min_value=1)
+    amount = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal("0.01"))
+    descricao = serializers.CharField(required=False, allow_blank=True, max_length=500)
+
+
+class CreditConfirmSerializer(serializers.Serializer):
+    cliente_id = serializers.IntegerField(min_value=1)
+    amount = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal("0.01"))
+    session_id = serializers.IntegerField(required=False, allow_null=True)
+    external_session_id = serializers.CharField(required=False, allow_blank=True, max_length=256)
+    confirm_token = serializers.CharField(required=False, allow_blank=True, max_length=64)
+
+
+class CreditCancelSerializer(serializers.Serializer):
+    cliente_id = serializers.IntegerField(min_value=1)
+    session_id = serializers.IntegerField(required=False, allow_null=True)
+    external_session_id = serializers.CharField(required=False, allow_blank=True, max_length=256)
+
+
+class CreditInteractSerializer(serializers.Serializer):
+    message = serializers.CharField()
+    cliente_id = serializers.IntegerField(min_value=1)
+    session_id = serializers.IntegerField(required=False, allow_null=True)
+    external_session_id = serializers.CharField(required=False, allow_blank=True, max_length=256)
+    module = serializers.ChoiceField(choices=CopilotModule.choices, required=False)
+
+
+class CestaAddSerializer(serializers.Serializer):
+    cliente_id = serializers.IntegerField(min_value=1)
+    catalogo_produto_id = serializers.IntegerField(min_value=1)
 
 
 class ChatRequestSerializer(serializers.Serializer):

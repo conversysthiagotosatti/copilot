@@ -312,7 +312,11 @@ def copilot_rag_document_upload_to(instance: "CopilotRagDocument", filename: str
 
 
 class CopilotRagDocument(models.Model):
-    """Documento de arquivo (PDF, Office, CSV, etc.) indexado no RAG via cloud-copilot."""
+    """Documento de arquivo (PDF, Office, CSV, JSON, etc.) indexado no RAG via cloud-copilot."""
+
+    class SourceType(models.TextChoices):
+        FILE = "file", "Arquivo (upload)"
+        SYSTEM_JSON = "system_json", "Registro JSON do sistema"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Aguardando processamento"
@@ -334,6 +338,24 @@ class CopilotRagDocument(models.Model):
         db_index=True,
     )
     titulo = models.CharField(max_length=255)
+    source_type = models.CharField(
+        max_length=20,
+        choices=SourceType.choices,
+        default=SourceType.FILE,
+        db_index=True,
+    )
+    source_record_id = models.CharField(
+        max_length=128,
+        blank=True,
+        default="",
+        db_index=True,
+        help_text="ID do registro de origem (deduplicacao de ingest JSON).",
+    )
+    source_metadata = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Metadados do registro de origem (payload auxiliar).",
+    )
     arquivo = models.FileField(upload_to=copilot_rag_document_upload_to)
     collection = models.SlugField(
         max_length=120,
@@ -395,9 +417,13 @@ class CopilotRagDocument(models.Model):
 
     def resolved_collection(self) -> str:
         if self.collection:
-            return self.collection
-        mod = (self.modulo or "both").replace("_", "-")
-        return f"docs-{mod}"
+            return self.collection.strip()
+        if self.source_type == self.SourceType.SYSTEM_JSON:
+            return "enterprise_docs"
+        mod = (self.modulo or "both").lower()
+        if mod == "marketplace":
+            return "product_catalog"
+        return "enterprise_docs"
 
 
 class CopilotFineTuneExample(models.Model):
