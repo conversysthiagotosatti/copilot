@@ -15,9 +15,9 @@ from app.services.document_context import (
 def test_prepare_txt_document() -> None:
     content = b"Requisito 1: API REST\nRequisito 2: autenticacao OAuth"
     req = ChatRequest(
-        tenant_id="tenant-a",
+        tenant_id="00000000-0000-0000-0000-000000000001",
         session_id="sess-1",
-        messages=[ChatMessage(role=ChatRole.USER, content="Resuma o escopo")],
+        messages=[ChatMessage(role=ChatRole.user, content="Resuma o escopo")],
         documents=[
             ChatDocumentInput(
                 base64=base64.b64encode(content).decode(),

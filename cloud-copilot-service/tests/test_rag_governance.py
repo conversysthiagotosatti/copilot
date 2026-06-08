@@ -12,7 +12,7 @@ from app.rag.governance.filters import (
     is_likely_generated,
 )
 from app.rag.governance.ingest_guard import IngestGovernanceError, prepare_ingest_metadata
-from app.rag.governance.metadata import enrich_governance_metadata, resolve_logical_collection
+from app.rag.governance.metadata import resolve_logical_collection
 from app.rag.governance.policies import classify_retrieval_intent, select_collections
 from app.rag.governance.registry import GOVERNED_COLLECTIONS
 from app.schemas.rag import RAGChunk

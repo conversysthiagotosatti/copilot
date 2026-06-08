@@ -20,13 +20,13 @@ def test_dynamic_top_k_architecture():
         rag_retrieve_top_k_max=20,
         rag_llm_top_k_max=15,
     )
-    r, l, stats = resolve_enterprise_top_k(
+    retrieve_k, llm_k, stats = resolve_enterprise_top_k(
         settings=s,
         query="arquitetura kubernetes sizing",
         metadata={"governance_intent": "architecture"},
     )
-    assert r >= 5
-    assert l >= 3
+    assert retrieve_k >= 5
+    assert llm_k >= 3
     assert "retrieve_k" in stats
 
 
