@@ -14,20 +14,23 @@ from app.repositories.postgres import get_session_factory
 
 async def list_token_prices() -> list[TokenPriceRow]:
     factory = get_session_factory()
-    async with factory() as db:
-        rows = (
-            await db.execute(
-                text(
-                    """
-                    SELECT model_key, display_name, input_usd_per_1m, output_usd_per_1m,
-                           currency, active, effective_from, effective_until
-                    FROM cloud_marketplace_copilot_llmtokenprice
-                    WHERE active = true
-                    ORDER BY model_key, effective_from DESC
-                    """
+    try:
+        async with factory() as db:
+            rows = (
+                await db.execute(
+                    text(
+                        """
+                        SELECT model_key, display_name, input_usd_per_1m, output_usd_per_1m,
+                               currency, active, effective_from, effective_until
+                        FROM cloud_marketplace_copilot_llmtokenprice
+                        WHERE active = true
+                        ORDER BY model_key, effective_from DESC
+                        """
+                    )
                 )
-            )
-        ).fetchall()
+            ).fetchall()
+    except Exception:
+        return []
     return [
         TokenPriceRow(
             model_key=str(r[0]),
