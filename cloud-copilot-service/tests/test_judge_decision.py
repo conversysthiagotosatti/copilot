@@ -52,6 +52,7 @@ def test_decision_blocks_high_hallucination():
             approved=False,
         ),
     )
+    result.metadata["regeneration_attempt"] = 1
     decision = DecisionEngine().decide(result, JudgeThresholds(hallucination_maximum=0.2))
     assert decision.blocked
     assert any("hallucination" in r for r in decision.block_reasons)

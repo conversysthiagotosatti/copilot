@@ -497,9 +497,12 @@
     </div>
   </main>
   <script>
-    const API = "/api/v1/analytics/live";
-    const TENANTS_API = "/api/v1/analytics/tenants";
-    const REPORTS_API = "/api/v1/analytics/reports";
+    const PUBLIC_PREFIX = window.location.pathname.startsWith("/ai-observability")
+      ? "/ai-observability"
+      : "";
+    const API = `${PUBLIC_PREFIX}/api/v1/analytics/live`;
+    const TENANTS_API = `${PUBLIC_PREFIX}/api/v1/analytics/tenants`;
+    const REPORTS_API = `${PUBLIC_PREFIX}/api/v1/analytics/reports`;
     let countdown = 60;
     let periodLabel = "Últimos 7 dias";
     let activeReportType = "executive";

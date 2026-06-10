@@ -89,11 +89,11 @@
   <aside>
     <div class="brand">COPILOT</div>
     <nav>
-      <a href="/marketplace/dashboard/">Dashboard FinOps</a>
+      <a href="/copilot/marketplace/dashboard/">Dashboard FinOps</a>
       <a href="/copilot/llm-config/">Configuração LLM</a>
       <a href="/copilot/rag-json/" class="active">Integração JSON → RAG</a>
-      <a href="/playground/">Playground</a>
-      <a href="/admin/cloud_marketplace_copilot/copilotragdocument/">Documentos RAG (admin)</a>
+      <a href="/copilot/playground/">Playground</a>
+      <a href="/copilot/admin/cloud_marketplace_copilot/copilotragdocument/">Documentos RAG (admin)</a>
     </nav>
   </aside>
   <main>
@@ -358,7 +358,7 @@
 
     async function refreshList() {
       const { clienteId, modulo, sourceType } = getFilters();
-      let url = "/api/v1/copilot/rag-json/records/?cliente_id=" + encodeURIComponent(clienteId);
+      let url = "/copilot/api/v1/copilot/rag-json/records/?cliente_id=" + encodeURIComponent(clienteId);
       if (modulo) url += "&modulo=" + encodeURIComponent(modulo);
       if (sourceType) url += "&source_type=" + encodeURIComponent(sourceType);
       try {
@@ -434,7 +434,7 @@
 
     btnPreviewTables?.addEventListener("click", async () => {
       const p = syncPayload();
-      let url = `/api/v1/copilot/rag-json/tables-preview/?cliente_id=${encodeURIComponent(p.cliente_id)}&modulo=${encodeURIComponent(p.modulo)}`;
+      let url = `/copilot/api/v1/copilot/rag-json/tables-preview/?cliente_id=${encodeURIComponent(p.cliente_id)}&modulo=${encodeURIComponent(p.modulo)}`;
       if (!p.include_contexto_texto) url += "&include_contexto=0";
       showMsg("Consultando tabelas no monólito…", "info");
       try {

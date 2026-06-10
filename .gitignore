@@ -38,6 +38,7 @@ Thumbs.db
 logs/
 chroma/
 data/
+qdrant_data/
 
 # Docker local overrides (keep examples)
 docker-compose.override.yml

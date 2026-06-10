@@ -391,7 +391,7 @@
     }
 
     async function acquireProduct(ui, catalogoProdutoId) {
-      const res = await fetch("/playground/cesta/add/", {
+      const res = await fetch("/copilot/playground/cesta/add/", {
         method: "POST",
         headers: jsonHeaders(),
         credentials: "same-origin",
@@ -482,7 +482,7 @@
     }
 
     async function cancelCredits(ui) {
-      const res = await fetch("/playground/credits/cancel/", {
+      const res = await fetch("/copilot/playground/credits/cancel/", {
         method: "POST",
         headers: jsonHeaders(),
         credentials: "same-origin",
@@ -583,7 +583,7 @@
     }
 
     async function confirmCredits(ui) {
-      const res = await fetch("/playground/credits/confirm/", {
+      const res = await fetch("/copilot/playground/credits/confirm/", {
         method: "POST",
         headers: jsonHeaders(),
         credentials: "same-origin",
@@ -657,7 +657,7 @@
       $("btn-send").disabled = true;
 
       try {
-        const res = await fetch("/playground/chat/", {
+        const res = await fetch("/copilot/playground/chat/", {
           method: "POST",
           headers: jsonHeaders(),
           credentials: "same-origin",

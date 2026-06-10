@@ -16,6 +16,11 @@ logger = get_logger(__name__)
 
 
 def _is_public_path(path: str) -> bool:
+    if path.startswith("/cloud-copilot/"):
+        path = path[len("/cloud-copilot") :]
+    elif path == "/cloud-copilot":
+        path = "/"
+
     if path in {"/health", "/metrics", "/openapi.json", "/playground", "/ready", "/live"}:
         return True
     if path.startswith("/playground/"):

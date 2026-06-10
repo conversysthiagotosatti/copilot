@@ -62,11 +62,11 @@
   <aside>
     <div class="brand">COPILOT</div>
     <nav>
-      <a href="/marketplace/dashboard/">Dashboard FinOps</a>
+      <a href="/copilot/marketplace/dashboard/">Dashboard FinOps</a>
       <a href="/copilot/llm-config/" class="active">Configuração LLM</a>
       <a href="/copilot/rag-json/">Integração JSON → RAG</a>
-      <a href="/playground/">Playground</a>
-      <a href="/admin/">Admin Django</a>
+      <a href="/copilot/playground/">Playground</a>
+      <a href="/copilot/admin/">Admin Django</a>
     </nav>
   </aside>
   <main>
@@ -154,7 +154,7 @@
     }
 
     async function loadConfig(clienteId) {
-      const r = await fetch("/api/v1/copilot/llm-config/?cliente_id=" + encodeURIComponent(clienteId));
+      const r = await fetch("/copilot/api/v1/copilot/llm-config/?cliente_id=" + encodeURIComponent(clienteId));
       if (!r.ok) return;
       const c = await r.json();
       document.getElementById("provider").value = c.provider || "openai";
@@ -184,7 +184,7 @@
         intent_use_default: document.getElementById("intent_use_default").checked,
       };
       try {
-        const r = await fetch("/api/v1/copilot/llm-config/", {
+        const r = await fetch("/copilot/api/v1/copilot/llm-config/", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),

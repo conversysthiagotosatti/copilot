@@ -14,6 +14,11 @@ class TenantMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next) -> Response:
         path = request.url.path.rstrip("/") or "/"
+        if path.startswith("/ai-observability/"):
+            path = path[len("/ai-observability") :] or "/"
+        elif path == "/ai-observability":
+            path = "/"
+
         if (
             path in self.SKIP
             or path.startswith("/docs")

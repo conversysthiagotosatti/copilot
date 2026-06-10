@@ -4,20 +4,25 @@ on:
   pull_request:
     paths:
       - "cloud-copilot-service/**"
+      - "copilot-cloud-marketplace/**"
+      - "ai-observability/**"
       - ".github/workflows/ci.yml"
   push:
     branches: [main, master]
     paths:
       - "cloud-copilot-service/**"
+      - "copilot-cloud-marketplace/**"
+      - "ai-observability/**"
       - ".github/workflows/ci.yml"
 
-defaults:
-  run:
-    working-directory: cloud-copilot-service
-
 jobs:
-  lint-test-build:
+  cloud-copilot:
+    name: Cloud Copilot
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloud-copilot-service
+
     steps:
       - uses: actions/checkout@v4
 
@@ -33,7 +38,7 @@ jobs:
           pip install -r requirements.txt -r requirements-dev.txt
 
       - name: Ruff
-        run: ruff check .
+        run: ruff check cloud_copilot_service tests
 
       - name: Pytest
         run: pytest -q
@@ -45,3 +50,119 @@ jobs:
           file: cloud-copilot-service/infra/docker/Dockerfile
           push: false
           tags: cloud-copilot-service:ci-${{ github.sha }}
+
+  marketplace:
+    name: Copilot Marketplace
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: copilot-cloud-marketplace
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: copilot_cloud_marketplace
+          POSTGRES_USER: copilot
+          POSTGRES_PASSWORD: copilot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U copilot -d copilot_cloud_marketplace"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DJANGO_SECRET_KEY: ci-copilot-marketplace
+      DJANGO_DEBUG: "false"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      COPILOT_DB_NAME: copilot_cloud_marketplace
+      COPILOT_DB_USER: copilot
+      COPILOT_DB_PASSWORD: copilot
+      COPILOT_DB_HOST: 127.0.0.1
+      COPILOT_DB_PORT: "5432"
+      OPENAI_API_KEY: ""
+      CLOUD_COPILOT_API_BASE_URL: ""
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: copilot-cloud-marketplace/requirements*.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest pytest-django
+
+      - name: Django checks and migrations
+        run: |
+          python manage.py check
+          python manage.py migrate --noinput
+
+      - name: Pytest
+        run: pytest -q
+
+  ai-observability:
+    name: AI Observability
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-observability
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      ENVIRONMENT: local
+      DEBUG: "false"
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/ai_observability
+      REDIS_URL: redis://127.0.0.1:6379/2
+      KAFKA_ENABLED: "false"
+      JAEGER_ENABLED: "false"
+      LOKI_ENABLED: "false"
+      JWT_HS256_SECRET: ci-ai-observability
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ai-observability/requirements*.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Prepare database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f infra/postgres/init.sql
+
+      - name: Pytest
+        run: pytest -q

@@ -13,6 +13,15 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-copilot-cloud-marketplace-change-me")
 DEBUG = os.getenv("DJANGO_DEBUG", "true").lower() in ("1", "true", "yes")
 ALLOWED_HOSTS = [h.strip() for h in os.getenv("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",") if h.strip()]
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+USE_X_FORWARDED_HOST = True
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+FORCE_SCRIPT_NAME = os.getenv("FORCE_SCRIPT_NAME", "").strip().rstrip("/") or None
+_PUBLIC_PREFIX = FORCE_SCRIPT_NAME or ""
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -29,8 +38,10 @@ INSTALLED_APPS = [
     "cloud_marketplace_copilot",
 ]
 
-MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_URL = os.getenv("MEDIA_URL") or (
+    f"{_PUBLIC_PREFIX}/media/" if _PUBLIC_PREFIX else "/media/"
+)
+MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", BASE_DIR / "media"))
 
 # Upload de documentos RAG no admin (deve ser >= cloud-copilot RAG_INGEST_MAX_FILE_MB)
 _RAG_UPLOAD_MB = int(os.getenv("RAG_INGEST_MAX_FILE_MB", "100"))
@@ -83,7 +94,10 @@ TIME_ZONE = "America/Sao_Paulo"
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
+STATIC_URL = os.getenv("STATIC_URL") or (
+    f"{_PUBLIC_PREFIX}/static/" if _PUBLIC_PREFIX else "/static/"
+)
+STATIC_ROOT = Path(os.getenv("STATIC_ROOT", BASE_DIR / "staticfiles"))
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {

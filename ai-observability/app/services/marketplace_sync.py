@@ -34,21 +34,26 @@ class MarketplaceSyncService:
 
     async def list_tenants(self) -> list[str]:
         factory = get_session_factory()
-        async with factory() as db:
-            rows = (
-                await db.execute(
-                    text(
-                        """
-                        SELECT DISTINCT COALESCE(cliente_id::text, 'default') AS tenant_id
-                        FROM cloud_marketplace_copilot_copilottrace
-                        ORDER BY 1
-                        """
+        try:
+            async with factory() as db:
+                rows = (
+                    await db.execute(
+                        text(
+                            """
+                            SELECT DISTINCT COALESCE(cliente_id::text, 'default') AS tenant_id
+                            FROM cloud_marketplace_copilot_copilottrace
+                            ORDER BY 1
+                            """
+                        )
                     )
-                )
-            ).fetchall()
+                ).fetchall()
+        except Exception as exc:
+            logger.warning("marketplace_tenant_list_skipped", error=str(exc))
+            default = self._settings.default_tenant_id or "1"
+            return [default]
         tenants = [str(r[0]) for r in rows if r[0]]
         if not tenants:
-            return ["1", "default"]
+            return [self._settings.default_tenant_id or "1", "default"]
         return tenants
 
     async def sync_tenant(self, tenant_id: str, hours: int | None = None) -> int:
@@ -67,32 +72,36 @@ class MarketplaceSyncService:
 
         factory = get_session_factory()
         synced = 0
-        async with factory() as db:
-            if cliente_filter is not None:
-                sql = text(
-                    """
-                    SELECT id, cliente_id, endpoint, status_code, latency_ms,
-                           request_meta, response_meta, created_at
-                    FROM cloud_marketplace_copilot_copilottrace
-                    WHERE created_at >= :since
-                      AND cliente_id = :cliente_id
-                    ORDER BY created_at ASC
-                    """
-                )
-                params = {"since": since, "cliente_id": cliente_filter}
-            else:
-                sql = text(
-                    """
-                    SELECT id, cliente_id, endpoint, status_code, latency_ms,
-                           request_meta, response_meta, created_at
-                    FROM cloud_marketplace_copilot_copilottrace
-                    WHERE created_at >= :since AND cliente_id IS NULL
-                    ORDER BY created_at ASC
-                    """
-                )
-                params = {"since": since}
+        try:
+            async with factory() as db:
+                if cliente_filter is not None:
+                    sql = text(
+                        """
+                        SELECT id, cliente_id, endpoint, status_code, latency_ms,
+                               request_meta, response_meta, created_at
+                        FROM cloud_marketplace_copilot_copilottrace
+                        WHERE created_at >= :since
+                          AND cliente_id = :cliente_id
+                        ORDER BY created_at ASC
+                        """
+                    )
+                    params = {"since": since, "cliente_id": cliente_filter}
+                else:
+                    sql = text(
+                        """
+                        SELECT id, cliente_id, endpoint, status_code, latency_ms,
+                               request_meta, response_meta, created_at
+                        FROM cloud_marketplace_copilot_copilottrace
+                        WHERE created_at >= :since AND cliente_id IS NULL
+                        ORDER BY created_at ASC
+                        """
+                    )
+                    params = {"since": since}
 
-            traces = (await db.execute(sql, params)).fetchall()
+                traces = (await db.execute(sql, params)).fetchall()
+        except Exception as exc:
+            logger.warning("marketplace_sync_skipped", tenant_id=tenant_id, error=str(exc))
+            return 0
 
         for row in traces:
             trace_pk, cliente_id, endpoint, status_code, latency_ms, request_meta, response_meta, _created = row
