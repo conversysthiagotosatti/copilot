@@ -45,17 +45,24 @@ def preview_monolith_tables_for_rag(
     tables: list[dict[str, Any]] = []
 
     if snapshot.get("conversys_apps_configured"):
-        for scope, bucket in (("cloud", snapshot.get("cloud_tables") or {}), ("marketplace", snapshot.get("marketplace_tables") or {})):
+        for scope, bucket in (
+            ("cloud", snapshot.get("cloud_tables") or {}),
+            ("marketplace", snapshot.get("marketplace_tables") or {}),
+            ("morpheus", snapshot.get("morpheus_tables") or {}),
+        ):
             if not isinstance(bucket, dict):
                 continue
             for name, raw in bucket.items():
                 rows = _rows_for_ingest(raw)
+                table_mod = CopilotModule.CLOUD if scope in ("cloud", "morpheus") else CopilotModule.MARKETPLACE
+                if mod != CopilotModule.BOTH and mod != table_mod:
+                    continue
                 tables.append(
                     {
                         "scope": scope,
                         "table": name,
                         "row_count": len(rows),
-                        "modulo": scope if mod == CopilotModule.BOTH else mod,
+                        "modulo": table_mod if mod == CopilotModule.BOTH else mod,
                     }
                 )
 
@@ -143,7 +150,7 @@ def sync_monolith_tables_to_rag(
         record_id = f"monolith-{scope}-{table_name}-c{cliente_id}"
         titulo = f"{scope.upper()}: {table_name}"
         payload: dict[str, Any] = {
-            "source": "conversys_monolith",
+            "source": "conversys_morpheus" if scope == "morpheus" else "conversys_monolith",
             "scope": scope,
             "table": table_name,
             "cliente_id": int(cliente_id),
@@ -165,7 +172,7 @@ def sync_monolith_tables_to_rag(
                 source_metadata={
                     "scope": scope,
                     "table": table_name,
-                    "sync": "monolith_tables",
+                    "sync": "morpheus_tables" if scope == "morpheus" else "monolith_tables",
                 },
                 chunk_strategy="context",
                 force_reindex=force_reindex,
@@ -183,7 +190,11 @@ def sync_monolith_tables_to_rag(
                 }
             )
         except Exception as exc:
-            logger.exception("monolith_table_rag_sync_failed", table=table_name, cliente_id=cliente_id)
+            logger.exception(
+                "monolith_table_rag_sync_failed table=%s cliente_id=%s",
+                table_name,
+                cliente_id,
+            )
             results.append(
                 {
                     "scope": scope,
@@ -199,6 +210,16 @@ def sync_monolith_tables_to_rag(
             if mod in (CopilotModule.CLOUD, CopilotModule.BOTH):
                 table_mod = CopilotModule.CLOUD if mod == CopilotModule.BOTH else mod
                 _ingest_table(scope="cloud", table_name=name, rows=_rows_for_ingest(raw), table_modulo=table_mod)
+
+        for name, raw in (snapshot.get("morpheus_tables") or {}).items():
+            if mod in (CopilotModule.CLOUD, CopilotModule.BOTH):
+                table_mod = CopilotModule.CLOUD if mod == CopilotModule.BOTH else mod
+                _ingest_table(
+                    scope="morpheus",
+                    table_name=name,
+                    rows=_rows_for_ingest(raw),
+                    table_modulo=table_mod,
+                )
 
         for name, raw in (snapshot.get("marketplace_tables") or {}).items():
             if mod in (CopilotModule.MARKETPLACE, CopilotModule.BOTH):

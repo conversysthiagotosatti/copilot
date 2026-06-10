@@ -72,6 +72,10 @@ async def run_judge_with_async_deep(
 
         fast = await evaluate_fast(ctx, settings=s)
 
+    from app.judge.telemetry import record_judge_telemetry
+
+    await record_judge_telemetry(fast, settings=s)
+
     if fast.decision.regenerate:
         return reply, fast, True
 

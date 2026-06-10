@@ -9,6 +9,7 @@ conversys_monolith.marketplace_tables, mantendo chaves legadas para merge com vm
 from __future__ import annotations
 
 import logging
+import uuid
 from decimal import Decimal
 from typing import Any
 
@@ -29,6 +30,8 @@ def _jsonable_row(row: dict[str, Any]) -> dict[str, Any]:
     for k, v in row.items():
         if isinstance(v, Decimal):
             out[k] = float(v)
+        elif isinstance(v, uuid.UUID):
+            out[k] = str(v)
         elif v is not None and hasattr(v, "isoformat"):
             out[k] = v.isoformat() if hasattr(v, "hour") else str(v)
         else:
@@ -381,6 +384,81 @@ def _fetch_marketplace_precos(cursor) -> list[dict[str, Any]]:
     return [_jsonable_row(dict(r)) for r in _dict_rows(cursor)]
 
 
+# Tabelas sincronizadas via API Morpheus (historico_clientes_backend/cloud).
+# (db_table, limit, coluna opcional de filtro por cliente)
+MORPHEUS_RAG_TABLE_SPECS: tuple[tuple[str, int, str | None], ...] = (
+    ("cloud_instance_type", 80, None),
+    ("cloud_instance_type_layout", 120, None),
+    ("cloud_morpheus_group", 100, None),
+    ("cloud_morpheus_zone", 100, None),
+    ("cloud_morpheus_network", 100, None),
+    ("cloud_morpheus_environment", 100, None),
+    ("cloud_morpheus_service_plan", 100, None),
+    ("cloud_morpheus_virtual_image", 100, None),
+    ("cloud_morpheus_account", 80, None),
+    ("cloud_morpheus_account_available_role", 80, None),
+    ("cloud_morpheus_instance", 80, None),
+    ("cloud_morpheus_activity", 60, None),
+    ("cloud_morpheus_monitoring_alert", 80, None),
+    ("cloud_morpheus_provision_type", 80, None),
+    ("cloud_morpheus_provisioning_settings", 10, "cliente_id"),
+)
+_MORPHEUS_RAG_TABLE_NAMES = frozenset(spec[0] for spec in MORPHEUS_RAG_TABLE_SPECS)
+
+
+def _sanitize_morpheus_row(row: dict[str, Any]) -> dict[str, Any]:
+    out = _jsonable_row(row)
+    out.pop("raw_payload", None)
+    for key, value in list(out.items()):
+        if isinstance(value, str) and len(value) > 1500:
+            out[key] = value[:1500] + "…"
+    return out
+
+
+def _fetch_morpheus_table(
+    cursor,
+    table_name: str,
+    limit: int,
+    *,
+    cliente_id: int | None = None,
+    cliente_column: str | None = None,
+) -> list[dict[str, Any]]:
+    if table_name not in _MORPHEUS_RAG_TABLE_NAMES:
+        raise ValueError(f"Tabela Morpheus nao permitida: {table_name}")
+
+    order = (
+        "occurred_at DESC NULLS LAST, id DESC"
+        if table_name == "cloud_morpheus_activity"
+        else "id DESC"
+    )
+    if cliente_column and cliente_id is not None:
+        cursor.execute(
+            f"SELECT * FROM {table_name} WHERE {cliente_column} = %s ORDER BY {order} LIMIT %s",
+            [cliente_id, limit],
+        )
+    else:
+        cursor.execute(f"SELECT * FROM {table_name} ORDER BY {order} LIMIT %s", [limit])
+    return [_sanitize_morpheus_row(dict(r)) for r in _dict_rows(cursor)]
+
+
+def _fetch_morpheus_tables_for_rag(cursor, cliente_id: int) -> dict[str, Any]:
+    tables: dict[str, Any] = {}
+    errors: list[str] = []
+    for table_name, limit, cliente_col in MORPHEUS_RAG_TABLE_SPECS:
+        try:
+            tables[table_name] = _fetch_morpheus_table(
+                cursor,
+                table_name,
+                limit,
+                cliente_id=cliente_id,
+                cliente_column=cliente_col,
+            )
+        except (ProgrammingError, DatabaseError) as exc:
+            errors.append(f"{table_name}: {exc}")
+            tables[table_name] = []
+    return {"tables": tables, "errors": errors}
+
+
 def fetch_conversys_monolith_snapshot(cliente_id: int, module: str) -> dict[str, Any]:
     """Retorna fragmentos de contexto a partir do banco do monólito."""
     out: dict[str, Any] = {
@@ -390,6 +468,7 @@ def fetch_conversys_monolith_snapshot(cliente_id: int, module: str) -> dict[str,
         "conversys_apps_configured": "conversys_apps" in settings.DATABASES,
         "cloud_tables": {},
         "marketplace_tables": {},
+        "morpheus_tables": {},
     }
     if "conversys_apps" not in settings.DATABASES:
         out["note"] = (
@@ -430,6 +509,10 @@ def fetch_conversys_monolith_snapshot(cliente_id: int, module: str) -> dict[str,
                 except (ProgrammingError, DatabaseError) as e:
                     errors.append(f"{label}: {e}")
                     cloud_tables[label] = [] if label != "cloud_cloudpricingconfig" else None
+
+            morpheus = _fetch_morpheus_tables_for_rag(cursor, cliente_id)
+            out["morpheus_tables"] = morpheus["tables"]
+            errors.extend(morpheus["errors"])
 
         if module in ("marketplace", "both"):
             for label, fn in (
