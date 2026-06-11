@@ -13,6 +13,7 @@ from app.api.v1.routes import (
     intent,
     judge,
     llm_config,
+    machines,
     provisioning,
     rag,
     runtime,
@@ -24,6 +25,7 @@ api_v1_router = APIRouter()
 api_v1_router.include_router(health.router)
 api_v1_router.include_router(chat.router)
 api_v1_router.include_router(credits.router)
+api_v1_router.include_router(machines.router)
 api_v1_router.include_router(cesta.router)
 api_v1_router.include_router(intent.router)
 api_v1_router.include_router(judge.router)

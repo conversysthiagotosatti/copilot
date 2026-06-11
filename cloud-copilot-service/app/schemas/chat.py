@@ -66,6 +66,14 @@ class ChatResponse(BaseModel):
         default=None,
         description="Botões de confirmação/cancelamento de crédito (quando pendente).",
     )
+    machine: dict[str, Any] | None = Field(
+        default=None,
+        description="Fluxo do agente de controle de máquinas (power/SSH).",
+    )
+    machine_ui: dict[str, Any] | None = Field(
+        default=None,
+        description="Botões de confirmação/cancelamento de operação em VM.",
+    )
     product_ui: dict[str, Any] | None = Field(
         default=None,
         description="Botões para adquirir produtos sugeridos (adiciona à cesta do cliente).",

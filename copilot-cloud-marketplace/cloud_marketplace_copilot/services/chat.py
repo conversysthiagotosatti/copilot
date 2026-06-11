@@ -27,6 +27,7 @@ from cloud_marketplace_copilot.services.system_prompt import resolve_system_prom
 from django.utils import timezone
 
 from cloud_marketplace_copilot.services.credit_agent import CreditAgent
+from cloud_marketplace_copilot.services.machine_agent import MachineAgent
 from cloud_marketplace_copilot.services.copilot_llm_parametro import resolve_cliente_openai_model_id
 from cloud_marketplace_copilot.services.token_pricing import estimate_llm_cost_usd
 from cloud_marketplace_copilot.services.token_usage import normalize_llm_usage, rough_token_estimate
@@ -343,6 +344,7 @@ class CloudMarketplaceChatService:
         conversys_payload: Any = None
         llm_result: LlmCallResult | None = None
         credit_payload: dict[str, Any] | None = None
+        machine_payload: dict[str, Any] | None = None
         context: dict[str, Any] | None = None
 
         credit_payload = CreditAgent().handle(
@@ -356,47 +358,59 @@ class CloudMarketplaceChatService:
             reply = credit_payload.get("reply", "")
             engine_used = "credit_agent"
             intent = "credit_add"
-        elif local_only:
-            context = build_local_context_snapshot(cliente_id, mod)
-            context = merge_conversys_monolith_into_context(context, cliente_id, mod)
-            context = merge_copilot_contexto_textos_into_context(context, cliente_id, mod)
-            context = merge_fastapi_rag_into_context(context, message, intent=intent, module=mod)
-            system = resolve_system_prompt(cliente_id)
-            llm_result = _llm_reply(
-                message, context, system, cliente_id=cliente_id, expose_prompt=include_llm_prompt
+        else:
+            machine_payload = MachineAgent().handle(
+                message=message,
+                cliente_id=cliente_id,
+                session=session,
+                user=user,
+                bearer_token=self.api.token,
             )
-            if llm_result:
-                reply = llm_result.text
-                engine_used = "openai"
+            if machine_payload:
+                reply = machine_payload.get("reply", "")
+                engine_used = "machine_agent"
+                intent = "machine_control"
+            elif local_only:
+                context = build_local_context_snapshot(cliente_id, mod)
+                context = merge_conversys_monolith_into_context(context, cliente_id, mod)
+                context = merge_copilot_contexto_textos_into_context(context, cliente_id, mod)
+                context = merge_fastapi_rag_into_context(context, message, intent=intent, module=mod)
+                system = resolve_system_prompt(cliente_id)
+                llm_result = _llm_reply(
+                    message, context, system, cliente_id=cliente_id, expose_prompt=include_llm_prompt
+                )
+                if llm_result:
+                    reply = llm_result.text
+                    engine_used = "openai"
+                else:
+                    reply = _rule_based_reply(message, context, mod)
+            elif use_conversys_engine and mod in ("cloud", "both"):
+                try:
+                    conversys_payload = self.api.cloud_copilot_chat(message, cliente_id)
+                    reply = conversys_payload.get("reply") or conversys_payload.get("message") or str(conversys_payload)[:4000]
+                    engine_used = "conversys_cloud_engine"
+                except ConversysApiError as e:
+                    reply = f"Falha ao chamar motor Conversys ({e.status_code}). Usando contexto local."
+                    engine_used = "conversys_fallback"
+                    context = self.api.build_context_snapshot(cliente_id, mod)
+                    context = merge_conversys_monolith_into_context(context, cliente_id, mod)
+                    context = merge_copilot_contexto_textos_into_context(context, cliente_id, mod)
+                    context = merge_fastapi_rag_into_context(context, message, intent=intent, module=mod)
+                    reply += " " + _rule_based_reply(message, context, mod)
             else:
-                reply = _rule_based_reply(message, context, mod)
-        elif use_conversys_engine and mod in ("cloud", "both"):
-            try:
-                conversys_payload = self.api.cloud_copilot_chat(message, cliente_id)
-                reply = conversys_payload.get("reply") or conversys_payload.get("message") or str(conversys_payload)[:4000]
-                engine_used = "conversys_cloud_engine"
-            except ConversysApiError as e:
-                reply = f"Falha ao chamar motor Conversys ({e.status_code}). Usando contexto local."
-                engine_used = "conversys_fallback"
                 context = self.api.build_context_snapshot(cliente_id, mod)
                 context = merge_conversys_monolith_into_context(context, cliente_id, mod)
                 context = merge_copilot_contexto_textos_into_context(context, cliente_id, mod)
                 context = merge_fastapi_rag_into_context(context, message, intent=intent, module=mod)
-                reply += " " + _rule_based_reply(message, context, mod)
-        else:
-            context = self.api.build_context_snapshot(cliente_id, mod)
-            context = merge_conversys_monolith_into_context(context, cliente_id, mod)
-            context = merge_copilot_contexto_textos_into_context(context, cliente_id, mod)
-            context = merge_fastapi_rag_into_context(context, message, intent=intent, module=mod)
-            system = resolve_system_prompt(cliente_id)
-            llm_result = _llm_reply(
-                message, context, system, cliente_id=cliente_id, expose_prompt=include_llm_prompt
-            )
-            if llm_result:
-                reply = llm_result.text
-                engine_used = "openai"
-            else:
-                reply = _rule_based_reply(message, context, mod)
+                system = resolve_system_prompt(cliente_id)
+                llm_result = _llm_reply(
+                    message, context, system, cliente_id=cliente_id, expose_prompt=include_llm_prompt
+                )
+                if llm_result:
+                    reply = llm_result.text
+                    engine_used = "openai"
+                else:
+                    reply = _rule_based_reply(message, context, mod)
 
         asst_meta: dict[str, Any] = {"engine": engine_used, "intent": intent}
         asst_tokens = None
@@ -493,7 +507,23 @@ class CloudMarketplaceChatService:
             }
             if credit_payload.get("credit_ui"):
                 out["credit_ui"] = credit_payload["credit_ui"]
-        if reply and context and engine_used != "credit_agent":
+        if machine_payload:
+            out["machine"] = {
+                k: machine_payload[k]
+                for k in (
+                    "handled_by",
+                    "machine_action",
+                    "machine_pending",
+                    "machine_result",
+                    "machine_ui",
+                    "ssh_command",
+                    "error",
+                )
+                if k in machine_payload
+            }
+            if machine_payload.get("machine_ui"):
+                out["machine_ui"] = machine_payload["machine_ui"]
+        if reply and context and engine_used not in ("credit_agent", "machine_agent"):
             from cloud_marketplace_copilot.services.cesta_product_ui import build_product_acquire_ui
 
             product_ui = build_product_acquire_ui(reply, context, cliente_id=cliente_id)

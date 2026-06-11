@@ -13,6 +13,8 @@ from cloud_marketplace_copilot.serializers import (
     ContextRequestSerializer,
     CreditCancelSerializer,
     CreditConfirmSerializer,
+    MachineCancelSerializer,
+    MachineConfirmSerializer,
 )
 from cloud_marketplace_copilot.services.marketplace_cesta_acquire import (
     CestaOperationError,
@@ -21,6 +23,7 @@ from cloud_marketplace_copilot.services.marketplace_cesta_acquire import (
 )
 from cloud_marketplace_copilot.services import CloudMarketplaceChatService, ConversysApiClient
 from cloud_marketplace_copilot.services.credit_interact import run_credit_cancel, run_credit_confirm
+from cloud_marketplace_copilot.services.machine_interact import run_machine_cancel, run_machine_confirm
 from cloud_marketplace_copilot.services.copilot_context_texts import merge_copilot_contexto_textos_into_context
 from cloud_marketplace_copilot.services.conversys_monolith_context import merge_conversys_monolith_into_context
 from cloud_marketplace_copilot.services.local_context import build_local_context_snapshot
@@ -152,6 +155,57 @@ class PlaygroundCreditCancelView(View):
 
         vd = ser.validated_data
         result = run_credit_cancel(
+            cliente_id=vd["cliente_id"],
+            session_id=vd.get("session_id"),
+            external_session_id=vd.get("external_session_id"),
+            persist_messages=True,
+        )
+        return JsonResponse(result)
+
+
+class PlaygroundMachineConfirmView(View):
+    def post(self, request):
+        blocked = _playground_disabled()
+        if blocked:
+            return blocked
+        try:
+            data = json.loads(request.body or "{}")
+        except json.JSONDecodeError:
+            return JsonResponse({"detail": "JSON invalido."}, status=400)
+
+        ser = MachineConfirmSerializer(data=data)
+        if not ser.is_valid():
+            return JsonResponse(ser.errors, status=400)
+
+        vd = ser.validated_data
+        result = run_machine_confirm(
+            cliente_id=vd["cliente_id"],
+            user=None,
+            bearer_token=None,
+            session_id=vd.get("session_id"),
+            external_session_id=vd.get("external_session_id"),
+            confirm_token=vd.get("confirm_token"),
+            persist_messages=True,
+        )
+        return JsonResponse(result)
+
+
+class PlaygroundMachineCancelView(View):
+    def post(self, request):
+        blocked = _playground_disabled()
+        if blocked:
+            return blocked
+        try:
+            data = json.loads(request.body or "{}")
+        except json.JSONDecodeError:
+            return JsonResponse({"detail": "JSON invalido."}, status=400)
+
+        ser = MachineCancelSerializer(data=data)
+        if not ser.is_valid():
+            return JsonResponse(ser.errors, status=400)
+
+        vd = ser.validated_data
+        result = run_machine_cancel(
             cliente_id=vd["cliente_id"],
             session_id=vd.get("session_id"),
             external_session_id=vd.get("external_session_id"),

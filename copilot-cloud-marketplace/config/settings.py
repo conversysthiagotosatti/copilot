@@ -186,6 +186,16 @@ CREDIT_AGENT_USE_API_FIRST = os.getenv("CREDIT_AGENT_USE_API_FIRST", "true").low
     "yes",
 )
 
+# Agente de controle de máquinas (ligar/desligar/reiniciar/SSH)
+MACHINE_AGENT_ENABLED = os.getenv("MACHINE_AGENT_ENABLED", "true").lower() in ("1", "true", "yes")
+MACHINE_AGENT_REQUIRE_CONFIRMATION = os.getenv(
+    "MACHINE_AGENT_REQUIRE_CONFIRMATION", "true"
+).lower() in ("1", "true", "yes")
+MACHINE_SSH_DEFAULT_USER = os.getenv("MACHINE_SSH_DEFAULT_USER", "root")
+MORPHEUS_API_BASE_URL = os.getenv("MORPHEUS_API_BASE_URL", "").strip().rstrip("/")
+MORPHEUS_API_TOKEN = os.getenv("MORPHEUS_API_TOKEN", "").strip()
+MORPHEUS_API_TIMEOUT = float(os.getenv("MORPHEUS_API_TIMEOUT", "45"))
+
 # AI Observability (agentes, LLM via sync marketplace)
 OBSERVABILITY_ENABLED = os.getenv("OBSERVABILITY_ENABLED", "true").lower() in ("1", "true", "yes")
 OBSERVABILITY_BASE_URL = os.getenv("OBSERVABILITY_BASE_URL", "http://127.0.0.1:8030").strip()

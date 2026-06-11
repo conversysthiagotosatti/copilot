@@ -26,6 +26,7 @@ from app.security.hallucination import HallucinationGuard, insufficient_knowledg
 from app.services.chat_background import finalize_chat_turn, schedule_finalize
 from app.services.cliente_llm_config import ClienteLlmOverrides
 from app.services.marketplace_credit import try_credit_interact
+from app.services.marketplace_machine import try_machine_interact
 from app.judge.builder import build_chat_judge_context
 from app.judge.messages import judge_blocked_message
 from app.services.finetuning_service import FineTuningService
@@ -333,6 +334,69 @@ class ChatOrchestrator:
         from app.services.marketplace_cesta import sanitize_user_reply
 
         return sanitize_user_reply(reply)
+
+    async def _align_reply_language(
+        self,
+        user_text: str,
+        reply: str,
+        *,
+        req: ChatRequest,
+        api_key: str | None,
+        model: str | None = None,
+    ) -> str:
+        from app.services.response_language import align_reply_to_user_language
+
+        return await align_reply_to_user_language(
+            user_text,
+            reply,
+            model=model,
+            api_key=api_key,
+            settings=self.settings,
+            metadata=req.metadata,
+        )
+
+    @staticmethod
+    def _prepare_user_facing_reply(reply: str) -> str:
+        from app.services.reply_display import strip_governance_from_reply
+
+        return strip_governance_from_reply(reply)
+
+    def _expose_judge_to_client(self, req: ChatRequest) -> bool:
+        if (req.metadata or {}).get("expose_judge") is True:
+            return True
+        return bool(getattr(self.settings, "chat_expose_judge_to_client", False))
+
+    def _client_judge_payload(
+        self, req: ChatRequest, judge_result: Any
+    ) -> dict[str, Any] | None:
+        if not self._expose_judge_to_client(req):
+            return None
+        return judge_result.to_public_dict()
+
+    def _client_gated_reason(
+        self, req: ChatRequest, gated_reason: str | None
+    ) -> str | None:
+        if not self._expose_judge_to_client(req):
+            return None
+        return gated_reason
+
+    async def _finalize_reply_for_user(
+        self,
+        user_text: str,
+        reply: str,
+        *,
+        req: ChatRequest,
+        api_key: str | None,
+        model: str | None = None,
+    ) -> str:
+        aligned = await self._align_reply_language(
+            user_text,
+            reply,
+            req=req,
+            api_key=api_key,
+            model=model,
+        )
+        return self._prepare_user_facing_reply(aligned)
 
     def _resolve_product_ui(
         self,
@@ -671,6 +735,12 @@ class ChatOrchestrator:
                     )
                     if credit_hit:
                         reply = str(credit_hit.get("reply") or "")
+                        reply = await self._finalize_reply_for_user(
+                            user_text_llm or user_text,
+                            reply,
+                            req=req,
+                            api_key=api_key,
+                        )
                         credit_meta = credit_hit.get("credit") if isinstance(credit_hit.get("credit"), dict) else None
                         credit_ui = (
                             (credit_meta or {}).get("credit_ui")
@@ -716,9 +786,78 @@ class ChatOrchestrator:
                         )
                         return resp
 
+                    machine_hit = await try_machine_interact(
+                        message=user_text,
+                        cliente_id=cliente_id,
+                        external_session_id=req.session_id,
+                        module=str(req.metadata.get("module") or "") or None,
+                        settings=self.settings,
+                    )
+                    if machine_hit:
+                        reply = str(machine_hit.get("reply") or "")
+                        reply = await self._finalize_reply_for_user(
+                            user_text_llm or user_text,
+                            reply,
+                            req=req,
+                            api_key=api_key,
+                        )
+                        machine_meta = (
+                            machine_hit.get("machine")
+                            if isinstance(machine_hit.get("machine"), dict)
+                            else None
+                        )
+                        machine_ui = (
+                            (machine_meta or {}).get("machine_ui")
+                            if isinstance(machine_meta, dict)
+                            else None
+                        )
+                        if machine_ui and isinstance(machine_ui, dict):
+                            machine_ui = {
+                                **machine_ui,
+                                "external_session_id": machine_ui.get("external_session_id")
+                                or req.session_id,
+                                "cliente_id": machine_ui.get("cliente_id") or cliente_id,
+                            }
+                        resp = ChatResponse(
+                            tenant_id=req.tenant_id,
+                            session_id=req.session_id,
+                            reply=reply,
+                            model_used="machine_agent",
+                            citations=[],
+                            intent={"intent": "machine_control", "engine": "machine_agent"},
+                            image_validations=image_validations,
+                            document_validations=document_validations,
+                            machine=machine_meta,
+                            machine_ui=machine_ui,
+                        )
+                        self._schedule_post_response(
+                            req,
+                            user_text=user_text,
+                            reply=reply,
+                            model="machine_agent",
+                            latency_ms=int((time.perf_counter() - start) * 1000),
+                            rag_latency_ms=None,
+                            llm_latency_ms=None,
+                            status_code=200,
+                            outcome="success",
+                            gated_reason=None,
+                            citations=[],
+                            prompt_tokens=None,
+                            completion_tokens=None,
+                            total_tokens=None,
+                            user_images=persist_images,
+                            user_documents=persist_documents,
+                        )
+                        return resp
+
             if plan.blocked:
                 metrics_registry.chat_requests.labels(outcome="intent_blocked").inc()
-                reply = IntentEngine.security_block_message()
+                reply = await self._finalize_reply_for_user(
+                    user_text_llm or user_text,
+                    IntentEngine.security_block_message(),
+                    req=req,
+                    api_key=api_key,
+                )
                 gated_reason = plan.block_reason or "intent_security"
                 outcome = "blocked"
                 resp = ChatResponse(
@@ -727,7 +866,7 @@ class ChatOrchestrator:
                     reply=reply,
                     model_used=None,
                     citations=[],
-                    gated_reason=gated_reason,
+                    gated_reason=self._client_gated_reason(req, gated_reason),
                     intent=plan.to_public_dict(),
                     image_validations=image_validations,
                     document_validations=document_validations,
@@ -856,6 +995,12 @@ class ChatOrchestrator:
                             else insufficient_knowledge_message()
                         )
                         outcome = "blocked"
+                    reply = await self._finalize_reply_for_user(
+                        user_text_llm or user_text,
+                        reply,
+                        req=req,
+                        api_key=api_key,
+                    )
                     AuditLogger.record(
                         "chat_gated_rag",
                         tenant_id=req.tenant_id,
@@ -870,7 +1015,7 @@ class ChatOrchestrator:
                             reply=reply,
                             model_used=None,
                             citations=[],
-                            gated_reason=gated_reason,
+                            gated_reason=self._client_gated_reason(req, gated_reason),
                         )
                         self._schedule_post_response(
                             req,
@@ -1044,6 +1189,13 @@ class ChatOrchestrator:
                     groundedness=g_score,
                     has_rag=bool(rag_chunks_for_judge),
                 )
+            reply = await self._finalize_reply_for_user(
+                user_text_llm or user_text,
+                reply,
+                req=req,
+                api_key=api_key,
+                model=model,
+            )
             if judge_result.decision.blocked:
                 metrics_registry.chat_requests.labels(outcome="judge_blocked").inc()
                 outcome = "judge_blocked"
@@ -1102,14 +1254,14 @@ class ChatOrchestrator:
                 reply=reply,
                 model_used=model,
                 citations=citations,
-                gated_reason=gated_reason if judge_gated else None,
+                gated_reason=self._client_gated_reason(req, gated_reason if judge_gated else None),
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
                 total_tokens=total_tokens,
                 intent=plan.to_public_dict(),
                 image_validations=image_validations,
                 document_validations=document_validations,
-                judge=judge_result.to_public_dict(),
+                judge=self._client_judge_payload(req, judge_result),
                 product_ui=product_ui,
             )
             self._schedule_post_response(
@@ -1210,12 +1362,18 @@ class ChatOrchestrator:
             yield _sse("status", {"phase": "intent", "intent": plan.to_public_dict()})
 
             if plan.blocked:
-                reply = IntentEngine.security_block_message()
-                yield _sse("token", {"text": reply})
-                yield _sse(
-                    "done",
-                    {"gated_reason": plan.block_reason, "intent": plan.to_public_dict()},
+                reply = await self._finalize_reply_for_user(
+                    user_text_llm or user_text,
+                    IntentEngine.security_block_message(),
+                    req=req,
+                    api_key=api_key,
                 )
+                yield _sse("token", {"text": reply})
+                done_early: dict[str, Any] = {"intent": plan.to_public_dict()}
+                client_gated = self._client_gated_reason(req, plan.block_reason)
+                if client_gated:
+                    done_early["gated_reason"] = client_gated
+                yield _sse("done", done_early)
                 self._schedule_post_response(
                     req,
                     user_text=user_text,
@@ -1340,16 +1498,24 @@ class ChatOrchestrator:
                             if low_confidence
                             else insufficient_knowledge_message()
                         )
-                    yield _sse("token", {"text": reply})
-                    yield _sse(
-                        "done",
-                        {
-                            "gated_reason": None
-                            if cesta_query
-                            else ("low_confidence" if low_confidence else suff.reason),
-                            "citations": ["structured:marketplace_cesta"] if cesta_query else [],
-                        },
+                    reply = await self._finalize_reply_for_user(
+                        user_text_llm or user_text,
+                        reply,
+                        req=req,
+                        api_key=api_key,
                     )
+                    yield _sse("token", {"text": reply})
+                    rag_done: dict[str, Any] = {
+                        "citations": ["structured:marketplace_cesta"] if cesta_query else [],
+                    }
+                    if not cesta_query:
+                        client_gated = self._client_gated_reason(
+                            req,
+                            "low_confidence" if low_confidence else suff.reason,
+                        )
+                        if client_gated:
+                            rag_done["gated_reason"] = client_gated
+                    yield _sse("done", rag_done)
                     self._schedule_post_response(
                         req,
                         user_text=user_text,
@@ -1497,10 +1663,21 @@ class ChatOrchestrator:
                     groundedness=g_score,
                     has_rag=bool(rag_chunks_for_judge),
                 )
+            reply = await self._finalize_reply_for_user(
+                user_text_llm or user_text,
+                reply,
+                req=req,
+                api_key=api_key,
+                model=model,
+            )
             if judge_result.decision.blocked:
                 stream_outcome = "blocked"
                 stream_gated = ",".join(judge_result.decision.block_reasons[:3])
-                yield _sse("status", {"phase": "judge_blocked", "judge": judge_result.to_public_dict()})
+                blocked_status: dict[str, Any] = {"phase": "judge_blocked"}
+                client_judge = self._client_judge_payload(req, judge_result)
+                if client_judge is not None:
+                    blocked_status["judge"] = client_judge
+                yield _sse("status", blocked_status)
 
             product_ui = (
                 None
@@ -1519,9 +1696,12 @@ class ChatOrchestrator:
             done_payload["intent"] = plan.to_public_dict()
             done_payload["image_validations"] = image_validations
             done_payload["document_validations"] = document_validations
-            done_payload["judge"] = judge_result.to_public_dict()
-            if stream_gated:
-                done_payload["gated_reason"] = stream_gated
+            client_judge = self._client_judge_payload(req, judge_result)
+            if client_judge is not None:
+                done_payload["judge"] = client_judge
+            client_gated = self._client_gated_reason(req, stream_gated)
+            if client_gated:
+                done_payload["gated_reason"] = client_gated
             if rag_latency_ms is not None:
                 done_payload["rag_latency_ms"] = rag_latency_ms
             done_payload["llm_latency_ms"] = llm_latency_ms

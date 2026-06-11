@@ -67,6 +67,25 @@ class ConversysApiClient:
         body = {"message": message, "cliente_id": cliente_id, **extra}
         return self._post("/cloud/copilot/chat/", json=body)
 
+    def vm_action(
+        self,
+        vm_id: int | str,
+        action: str,
+        *,
+        source: str = "cloud_vm",
+        cliente_id: int | None = None,
+    ) -> Any:
+        body: dict[str, Any] = {"action": action, "source": source}
+        if cliente_id is not None:
+            body["cliente_id"] = cliente_id
+        return self._post(f"/cloud/vms/{vm_id}/action/", json=body)
+
+    def vm_ssh(self, vm_id: int | str, *, source: str = "cloud_vm", cliente_id: int | None = None) -> Any:
+        body: dict[str, Any] = {"source": source}
+        if cliente_id is not None:
+            body["cliente_id"] = cliente_id
+        return self._post(f"/cloud/vms/{vm_id}/ssh/", json=body)
+
     def build_context_snapshot(self, cliente_id: int, module: str) -> dict[str, Any]:
         ctx: dict[str, Any] = {"cliente_id": cliente_id, "module": module}
         errors: list[str] = []

@@ -153,6 +153,27 @@ class CreditInteractSerializer(serializers.Serializer):
     module = serializers.ChoiceField(choices=CopilotModule.choices, required=False)
 
 
+class MachineConfirmSerializer(serializers.Serializer):
+    cliente_id = serializers.IntegerField(min_value=1)
+    session_id = serializers.IntegerField(required=False, allow_null=True)
+    external_session_id = serializers.CharField(required=False, allow_blank=True, max_length=256)
+    confirm_token = serializers.CharField(required=False, allow_blank=True, max_length=64)
+
+
+class MachineCancelSerializer(serializers.Serializer):
+    cliente_id = serializers.IntegerField(min_value=1)
+    session_id = serializers.IntegerField(required=False, allow_null=True)
+    external_session_id = serializers.CharField(required=False, allow_blank=True, max_length=256)
+
+
+class MachineInteractSerializer(serializers.Serializer):
+    message = serializers.CharField()
+    cliente_id = serializers.IntegerField(min_value=1)
+    session_id = serializers.IntegerField(required=False, allow_null=True)
+    external_session_id = serializers.CharField(required=False, allow_blank=True, max_length=256)
+    module = serializers.ChoiceField(choices=CopilotModule.choices, required=False)
+
+
 class CestaAddSerializer(serializers.Serializer):
     cliente_id = serializers.IntegerField(min_value=1)
     catalogo_produto_id = serializers.IntegerField(min_value=1)

@@ -27,6 +27,11 @@ from cloud_marketplace_copilot.views_credits import (
     FastApiCreditConfirmView,
     FastApiCreditInteractView,
 )
+from cloud_marketplace_copilot.views_machines import (
+    FastApiMachineCancelView,
+    FastApiMachineConfirmView,
+    FastApiMachineInteractView,
+)
 
 router = DefaultRouter()
 router.register(r"copilot/config", CopilotTenantConfigViewSet, basename="copilot-config")
@@ -68,6 +73,21 @@ urlpatterns = [
         "copilot/fastapi/credits/cancel/",
         FastApiCreditCancelView.as_view(),
         name="copilot-fastapi-credit-cancel",
+    ),
+    path(
+        "copilot/fastapi/machines/interact/",
+        FastApiMachineInteractView.as_view(),
+        name="copilot-fastapi-machine-interact",
+    ),
+    path(
+        "copilot/fastapi/machines/confirm/",
+        FastApiMachineConfirmView.as_view(),
+        name="copilot-fastapi-machine-confirm",
+    ),
+    path(
+        "copilot/fastapi/machines/cancel/",
+        FastApiMachineCancelView.as_view(),
+        name="copilot-fastapi-machine-cancel",
     ),
     path(
         "copilot/fastapi/cesta/add/",

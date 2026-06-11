@@ -6,18 +6,10 @@ from app.judge.schemas import JudgeAggregateResult
 
 
 def judge_blocked_message(result: JudgeAggregateResult) -> str:
-    reasons = result.decision.block_reasons or ["policy_violation"]
-    explain = result.decision.explainable_summary or result.groundedness.explainable_reasons
-    joined = "; ".join(reasons[:5])
-    explain_txt = ""
-    if explain:
-        explain_txt = " Explicação: " + "; ".join(explain[:4]) + "."
-    unsupported = result.groundedness.unsupported_claims[:2]
-    uns_txt = ""
-    if unsupported:
-        uns_txt = " Claims sem suporte: " + " | ".join(unsupported) + "."
+    """Mensagem amigável — sem expor Judge Layer nem detalhes de governança."""
+    _ = result
     return (
-        "A resposta foi bloqueada pela governança RAG (Judge Layer). "
-        f"Motivos: {joined}.{explain_txt}{uns_txt} "
-        "A resposta deve usar apenas o contexto recuperado. Reformule ou peça mais documentação."
+        "Não encontrei informação suficiente na base de conhecimento para responder "
+        "com segurança a esta pergunta. Reformule o pedido, seja mais específico ou "
+        "indique o contexto (cliente, produto ou ambiente) para eu buscar melhor."
     )

@@ -7,6 +7,7 @@ import asyncio
 from app.agents.capacity import CapacityAgent
 from app.agents.finops import FinopsAgent
 from app.agents.kubernetes import KubernetesAgent
+from app.agents.machine_control import MachineControlAgent
 from app.agents.terraform import TerraformAgent
 from app.agents.vm_architect import VmArchitectAgent
 from app.runtime.agents._base import runtime_context, tenant_guard
@@ -18,6 +19,9 @@ _TOOL_MAP = {
     "finops": FinopsAgent,
     "capacity": CapacityAgent,
     "vm_architect": VmArchitectAgent,
+    "machine_control": MachineControlAgent,
+    "operations": MachineControlAgent,
+    "provisioning": MachineControlAgent,
 }
 
 _DESTRUCTIVE = frozenset({"terraform", "kubernetes"})

@@ -14,7 +14,7 @@ router = APIRouter(prefix="/chat", tags=["chat"])
 logger = get_logger(__name__)
 
 
-@router.post("/completions", response_model=ChatResponse)
+@router.post("/completions", response_model=ChatResponse, response_model_exclude_none=True)
 async def chat_completions(
     body: ChatRequest,
     request: Request,

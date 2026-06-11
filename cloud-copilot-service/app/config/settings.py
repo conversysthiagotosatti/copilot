@@ -59,6 +59,14 @@ class Settings(BaseSettings):
         alias="MARKETPLACE_CHAT_PERSIST_TOKEN",
     )
     credit_agent_enabled: bool = Field(default=True, alias="CREDIT_AGENT_ENABLED")
+    machine_agent_enabled: bool = Field(default=True, alias="MACHINE_AGENT_ENABLED")
+    conversys_api_base_url: str | None = Field(
+        default="http://127.0.0.1:8000",
+        alias="CONVERSYS_API_BASE_URL",
+    )
+    conversys_api_prefix: str = Field(default="/api/v1", alias="CONVERSYS_API_PREFIX")
+    morpheus_api_base_url: str | None = Field(default=None, alias="MORPHEUS_API_BASE_URL")
+    morpheus_api_token: SecretStr | None = Field(default=None, alias="MORPHEUS_API_TOKEN")
     default_cliente_id: int | None = Field(default=None, alias="DEFAULT_CLIENTE_ID")
 
     observability_enabled: bool = Field(default=True, alias="OBSERVABILITY_ENABLED")
@@ -334,7 +342,9 @@ class Settings(BaseSettings):
         default=True, alias="CONTROLLED_REASONING_ENABLED"
     )
     controlled_reasoning_append_footer: bool = Field(
-        default=True, alias="CONTROLLED_REASONING_APPEND_FOOTER"
+        default=False,
+        alias="CONTROLLED_REASONING_APPEND_FOOTER",
+        description="Se false, não anexa rodapé de governança visível na resposta.",
     )
 
     # Runtime performance (fast/deep pipelines — latency optimization)
@@ -470,6 +480,22 @@ class Settings(BaseSettings):
     )
     chat_document_max_chars_total: int = Field(
         default=48_000, ge=4000, le=200_000, alias="CHAT_DOCUMENT_MAX_CHARS_TOTAL"
+    )
+
+    chat_response_language_align_enabled: bool = Field(
+        default=True,
+        alias="CHAT_RESPONSE_LANGUAGE_ALIGN_ENABLED",
+        description="Traduz a resposta pós-geração quando o idioma difere da pergunta.",
+    )
+    chat_response_language_model: str = Field(
+        default="",
+        alias="CHAT_RESPONSE_LANGUAGE_MODEL",
+        description="Modelo para tradução (vazio = mesmo modelo do chat).",
+    )
+    chat_expose_judge_to_client: bool = Field(
+        default=False,
+        alias="CHAT_EXPOSE_JUDGE_TO_CLIENT",
+        description="Se true, inclui objeto judge na API de chat (dev/diagnóstico).",
     )
 
     # OpenTelemetry

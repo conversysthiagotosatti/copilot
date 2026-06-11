@@ -10,6 +10,8 @@ _TOOL_MAP: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?i)\b(terraform|\.tf)\b"), "terraform"),
     (re.compile(r"(?i)\b(kubernetes|k8s|kubectl|helm)\b"), "kubernetes"),
     (re.compile(r"(?i)\b(vm|virtual machine|máquina virtual)\b"), "provisioning"),
+    (re.compile(r"(?i)\b(ligar|desligar|reiniciar|restart|reboot|power\s*(on|off))\b.*\b(vm|m[aá]quina|inst[aâ]ncia|servidor)\b"), "machine_control"),
+    (re.compile(r"(?i)\b(ssh|acessar)\b.*\b(vm|m[aá]quina|inst[aâ]ncia|servidor)\b"), "machine_control"),
     (re.compile(r"(?i)\b(restart|reiniciar)\s+(serviço|service)\b"), "operations"),
     (re.compile(r"(?i)\b(custo|finops|billing)\b"), "finops"),
     (re.compile(r"(?i)\b(segurança|security scan)\b"), "security"),

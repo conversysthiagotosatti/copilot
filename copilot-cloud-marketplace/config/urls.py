@@ -11,6 +11,8 @@ from cloud_marketplace_copilot.views_playground import (
     PlaygroundContextView,
     PlaygroundCreditCancelView,
     PlaygroundCreditConfirmView,
+    PlaygroundMachineCancelView,
+    PlaygroundMachineConfirmView,
     PromptPlaygroundView,
 )
 from cloud_marketplace_copilot.views_cesta import MarketplaceCestaAddView
@@ -18,6 +20,10 @@ from cloud_marketplace_copilot.views_credits import (
     MarketplaceCreditAddView,
     MarketplaceCreditCancelView,
     MarketplaceCreditConfirmView,
+)
+from cloud_marketplace_copilot.views_machines import (
+    MarketplaceMachineCancelView,
+    MarketplaceMachineConfirmView,
 )
 from cloud_marketplace_copilot.views_dashboard import (
     MarketplaceDashboardApiView,
@@ -66,11 +72,15 @@ urlpatterns = [
     path("api/v1/marketplace/credits/add/", MarketplaceCreditAddView.as_view(), name="marketplace_credit_add"),
     path("api/v1/marketplace/credits/confirm/", MarketplaceCreditConfirmView.as_view(), name="marketplace_credit_confirm"),
     path("api/v1/marketplace/credits/cancel/", MarketplaceCreditCancelView.as_view(), name="marketplace_credit_cancel"),
+    path("api/v1/marketplace/machines/confirm/", MarketplaceMachineConfirmView.as_view(), name="marketplace_machine_confirm"),
+    path("api/v1/marketplace/machines/cancel/", MarketplaceMachineCancelView.as_view(), name="marketplace_machine_cancel"),
     path("api/v1/marketplace/cesta/add/", MarketplaceCestaAddView.as_view(), name="marketplace_cesta_add"),
     path("playground/", PromptPlaygroundView.as_view(), name="prompt_playground"),
     path("playground/chat/", PlaygroundChatView.as_view(), name="playground_chat"),
     path("playground/credits/confirm/", PlaygroundCreditConfirmView.as_view(), name="playground_credit_confirm"),
     path("playground/credits/cancel/", PlaygroundCreditCancelView.as_view(), name="playground_credit_cancel"),
+    path("playground/machines/confirm/", PlaygroundMachineConfirmView.as_view(), name="playground_machine_confirm"),
+    path("playground/machines/cancel/", PlaygroundMachineCancelView.as_view(), name="playground_machine_cancel"),
     path("playground/cesta/add/", PlaygroundCestaAddView.as_view(), name="playground_cesta_add"),
     path("playground/context/", PlaygroundContextView.as_view(), name="playground_context"),
     path("admin/", admin.site.urls),

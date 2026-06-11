@@ -1092,7 +1092,6 @@
           meta.push("tokens: " + (data.prompt_tokens || 0) + "+" + (data.completion_tokens || 0));
         }
         if (data.citations?.length) meta.push("citações: " + data.citations.length);
-        if (data.gated_reason) meta.push("gate: " + data.gated_reason);
         if (data.image_validations?.length) {
           const ok = data.image_validations.filter((v) => v.pertinent).length;
           meta.push("imagens: " + ok + "/" + data.image_validations.length + " pertinentes");
